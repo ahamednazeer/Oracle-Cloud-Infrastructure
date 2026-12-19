@@ -25,9 +25,11 @@ terraform plan -input=false -no-color -out=preview >plan.log 2>&1 || {
   echo "::error::Live OCI plan failed. ${reason:-Terraform returned no safe error summary.}"
   exit 1
 }
-terraform show -json preview 2>show.log | jq -e '
-  (.planned_values.root_module.resources | any(.address=="data.oci_identity_region_subscriptions.account" and (.values.region_subscriptions | length > 0))) and
+terraform show -json preview 2>show.log >plan.json
+jq -r '[.resource_changes[] | {mode,type,actions:.change.actions}]' plan.json
+jq -e '
+  ([.resource_changes[] | select(.address=="data.oci_identity_region_subscriptions.account" and .mode=="data")] | length == 1) and
   ([.resource_changes[] | select(.mode=="managed")] |
     length == 4 and all(.type=="oci_identity_compartment" and .change.actions==["create"]))
-' >/dev/null
+' plan.json >/dev/null
 echo 'Live OCI home region verified. Empty-state preview proposes four compartments (project, platform, production, data). No updates or deletes. No remote state or network resources evaluated.' | tee -a "$GITHUB_STEP_SUMMARY"
