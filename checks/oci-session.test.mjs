@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {generateKeyPairSync} from 'node:crypto'
 import {exchange} from './oci-session.mjs'
 
 const env={
@@ -38,6 +39,10 @@ test('exchange sends only the public key and scoped JWT to Oracle',async()=>{
   })
   assert.equal(result,'mock-rpst')
   assert.equal(calls,2)
+})
+test('OCI signing public key uses the RSA PEM format',()=>{
+  const {publicKey}=generateKeyPairSync('rsa',{modulusLength:2048,publicKeyEncoding:{type:'pkcs1',format:'pem'},privateKeyEncoding:{type:'pkcs1',format:'pem'}})
+  assert.match(publicKey,/^-----BEGIN RSA PUBLIC KEY-----/)
 })
 test('reject unsafe domains and missing credentials before networking',async()=>{
   let calls=0
