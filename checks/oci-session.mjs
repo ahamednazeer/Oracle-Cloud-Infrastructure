@@ -56,8 +56,10 @@ export async function exchange(env, publicKey, request=fetch, stage=()=>{}) {
 
 async function prepare(env,stage) {
   stage('protected input validation')
-  requireValue(['compartments','foundation','data','workload'].includes(env.ROOT))
-  if (env.ROOT!=='compartments') {
+  requireValue(['bootstrap','compartments','foundation','data','workload'].includes(env.ROOT))
+  if (env.ROOT==='bootstrap') {
+    requireValue(env.BOOTSTRAP_INPUTS_JSON?.trim())
+  } else if (env.ROOT!=='compartments') {
     const missing=['BACKEND_HCL','INPUTS_JSON','EVIDENCE_JSON','EVIDENCE_SHA256']
       .filter(name=>!env[name]?.trim())
     if (missing.length) throw Error('Missing protected remote-plan inputs: '+missing.join(', '))
@@ -67,7 +69,11 @@ async function prepare(env,stage) {
   const dir=join(env.RUNNER_TEMP,'oci-review',env.ROOT)
   mkdirSync(dir,{recursive:true,mode:0o700})
   const save=(name,value)=>writeFileSync(join(dir,name),value,{mode:0o600,flag:'wx'})
-  if (env.ROOT==='compartments') {
+  if (env.ROOT==='bootstrap') {
+    const inputs=JSON.parse(env.BOOTSTRAP_INPUTS_JSON)
+    requireValue(inputs.cost_verified===true)
+    save('terraform.tfvars.json',JSON.stringify(inputs))
+  } else if (env.ROOT==='compartments') {
     const {tenancy_id,region,project,environment,profile,tags}=JSON.parse(env.INPUTS_JSON)
     save('terraform.tfvars.json',JSON.stringify({tenancy_id,region,project,environment,profile,tags}))
   } else {

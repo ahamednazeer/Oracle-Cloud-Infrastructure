@@ -24,11 +24,12 @@ The data root creates a separate private Standard bucket with three-day expirati
 
 ## Pipeline
 
-Terraform 1.17.x and oracle/oci 7.32.0. Three independent [GitHub workflows](.github/workflows) control infrastructure.
+Terraform 1.17.x and oracle/oci 7.32.0. Four independent [GitHub workflows](.github/workflows) control infrastructure.
 
 1. Validation runs on main pushes, matching pull requests and manual dispatch. It uses no OCI credentials. Terraform runs mock tests only.
-2. Dry run is manual and runs the compartments preview plus foundation, data and workload plans together. Remote roots require the bootstrapped state bucket, fresh evidence and protected inputs. Passing plans produce encrypted one-day artifacts.
-3. Apply is manually dispatched separately. It requires typed confirmation, a successful dry run at the current protected revision and a matching saved plan digest. See [runner and approval requirements](policies/README.md).
+2. Bootstrap preview is a separate manual, read-only live plan. It checks the private versioned Standard state bucket and state policies, then stores an encrypted one-day plan artifact. It does not create the bucket.
+3. Dry run is manual and runs the compartments preview plus foundation, data and workload plans together. Remote roots require the bootstrapped state bucket, fresh evidence and protected inputs. Passing plans produce encrypted one-day artifacts.
+4. Apply is manually dispatched separately. It requires typed confirmation, a successful dry run at the current protected revision and a matching saved plan digest. See [runner and approval requirements](policies/README.md).
 
 | Root | Ownership and handoff |
 |---|---|
