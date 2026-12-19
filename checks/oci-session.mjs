@@ -83,9 +83,9 @@ async function prepare(env,stage) {
 }
 
 if (resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
-  let step='protected inputs and review bundle'
-  prepare(process.env,value=>{step=value}).catch(()=>{
-    console.error('::error::Authentication failed at '+step+'. Credentials and response bodies withheld.')
+  const steps=[]
+  prepare(process.env,value=>{steps.push(value)}).catch(()=>{
+    console.error('::error::Authentication failed. Diagnostics: '+steps.join(' | ')+'. Credentials and response bodies withheld.')
     process.exitCode=1
   })
 }
