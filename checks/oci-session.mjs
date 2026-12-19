@@ -8,17 +8,23 @@ function requireValue(ok) {
   if (!ok) throw Error('Invalid exchange configuration or response')
 }
 
-export async function exchange(env, publicKey, request=fetch) {
-  const {OCI_DOMAIN:domain,OCI_AUDIENCE:aud,OCI_CLIENT_ID:id,OCI_CLIENT_SECRET:secret}=env
+export async function exchange(env, publicKey, request=fetch, stage=()=>{}) {
+  stage('OCI client settings')
+  const {OCI_DOMAIN:domain,OCI_AUDIENCE:aud,OCI_CLIENT_ID:id}=env
+  const secret=env.OCI_CLIENT_SECRET?.replace(/[\r\n]+$/, '')
   requireValue(/^https:\/\/[a-z0-9-]+\.identity\.oraclecloud\.com$/.test(domain) && aud && id && secret)
+  stage('GitHub OIDC endpoint and permissions')
   const url=new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL)
   requireValue(url.protocol==='https:' && url.hostname.endsWith('.actions.githubusercontent.com') && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN)
   url.searchParams.set('audience',aud)
   const options={redirect:'error',signal:AbortSignal.timeout(30000)}
+  stage('GitHub OIDC request')
   const github=await request(url,{...options,headers:{Authorization:'Bearer '+env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}})
+  stage('GitHub OIDC response HTTP '+github.status)
   requireValue(github.ok)
   const {value:jwt}=await github.json()
   requireValue(typeof jwt==='string' && jwt.length>0)
+  stage('OCI federation request')
   const response=await request(domain+'/oauth2/v1/token',{
     ...options,method:'POST',
     headers:{Authorization:'Basic '+Buffer.from(id+':'+secret).toString('base64')},
@@ -29,13 +35,21 @@ export async function exchange(env, publicKey, request=fetch) {
       res_type:'githubactions',rpst_exp:'20'
     })
   })
-  requireValue(response.ok)
-  const {token}=await response.json()
+  stage('OCI federation response HTTP '+response.status)
+  const body=await response.json()
+  if (!response.ok) {
+    const codes=['invalid_client','invalid_grant','invalid_request','unauthorized_client','unsupported_grant_type','access_denied','invalid_scope']
+    const code=codes.includes(body.error)?body.error:'unclassified'
+    stage('OCI federation HTTP '+response.status+' ('+code+')')
+    throw Error('Oracle rejected token exchange')
+  }
+  stage('OCI resource principal token field')
+  const {token}=body
   requireValue(typeof token==='string' && token.length>0)
   return token
 }
 
-async function prepare(env) {
+async function prepare(env,stage) {
   requireValue(['compartments','foundation','data','workload'].includes(env.ROOT))
   const dir=join(env.RUNNER_TEMP,'oci-review',env.ROOT)
   mkdirSync(dir,{recursive:true,mode:0o700})
@@ -51,18 +65,21 @@ async function prepare(env) {
       stdio:'ignore',env:{GITHUB_SHA:env.GITHUB_SHA,EVIDENCE_SHA256:env.EVIDENCE_SHA256}
     })
   }
+  stage('ephemeral signing key creation')
   const {publicKey,privateKey}=generateKeyPairSync('rsa',{
     modulusLength:2048,publicKeyEncoding:{type:'spki',format:'pem'},
     privateKeyEncoding:{type:'pkcs1',format:'pem'}
   })
-  const token=await exchange(env,publicKey)
+  const token=await exchange(env,publicKey,fetch,stage)
+  stage('temporary credential storage')
   save('key.pem',privateKey)
   save('token',token)
 }
 
 if (resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
-  prepare(process.env).catch(()=>{
-    console.error('Review bundle validation or OCI federation failed. No credentials logged.')
+  let step='protected inputs and review bundle'
+  prepare(process.env,value=>{step=value}).catch(()=>{
+    console.error('::error::Authentication failed at '+step+'. Credentials and response bodies withheld.')
     process.exitCode=1
   })
 }
