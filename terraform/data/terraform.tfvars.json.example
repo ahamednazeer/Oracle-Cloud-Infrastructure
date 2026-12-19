@@ -1,0 +1,21 @@
+{
+  "profile": "",
+  "tenancy_id": "",
+  "region": "",
+  "project": "",
+  "environment": "",
+  "cost_verified": false,
+  "data_id": "",
+  "ad": "",
+  "data_gb": 0,
+  "storage_measured": false,
+  "existing_volume_id": null,
+  "backup_instance_id": null,
+  "logical_backup": {
+    "daily_bytes": 0,
+    "state_bytes": 0,
+    "other_bytes": 0,
+    "headroom_bytes": 0,
+    "standard_limit_bytes": 0
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "profile": "",
+  "backup": {"bucket":"","namespace":"","recipient":"","max_dump_bytes":0,"max_bucket_bytes":0},
+  "tenancy_id": "",
+  "region": "",
+  "project": "",
+  "environment": "",
+  "cost_verified": false,
+  "host": {
+    "ad": "",
+    "fd": "",
+    "image_name": "",
+    "shape": "VM.Standard.A1.Flex",
+    "ocpus": 2,
+    "memory_gb": 12,
+    "boot_gb": 50,
+    "ssh_public_key": ""
+  },
+  "placement": {
+    "production_id": "",
+    "data_id": "",
+    "network": {
+      "vcn_id": "",
+      "host_nsg_id": "",
+      "lb_nsg_id": "",
+      "private_subnet_id": "",
+      "public_subnet_id": ""
+    }
+  },
+  "volume_id": "",
+  "existing_boot_id": null,
+  "review": {
+    "pricing_verified": false,
+    "storage_measured": false,
+    "image_eligible": false,
+    "other_ocpu_hours": -1,
+    "other_gb_hours": -1
+  },
+  "alert_email": ""
+}

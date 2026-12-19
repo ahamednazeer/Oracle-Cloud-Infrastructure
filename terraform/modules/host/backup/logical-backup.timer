@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily encrypted database backup
+
+[Timer]
+OnCalendar=*-*-* 20:00:00 UTC
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

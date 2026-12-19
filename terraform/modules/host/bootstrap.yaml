@@ -1,0 +1,35 @@
+#cloud-config
+disable_root: true
+ssh_pwauth: false
+write_files:
+  - path: /etc/ssh/sshd_config.d/00-access.conf
+    owner: root:root
+    permissions: '0644'
+    content: |
+      PasswordAuthentication no
+      PermitRootLogin no
+      KbdInteractiveAuthentication no
+      AllowAgentForwarding no
+      X11Forwarding no
+      AllowTcpForwarding no
+%{ for name, payload in files }
+  - path: ${name == "logical.py" ? "/usr/local/libexec" : "/etc/systemd/system"}/${name}
+    permissions: '0644'
+    encoding: b64
+    content: ${payload}
+%{ endfor }
+  - path: /etc/logical-backup.env
+    permissions: '0600'
+    content: |
+      OCI_REGION=${settings.region}
+      OCI_NAMESPACE=${settings.namespace}
+      OCI_BUCKET=${settings.bucket}
+      AGE_RECIPIENT=${settings.recipient}
+      MAX_DUMP_BYTES=${settings.max_dump_bytes}
+      MAX_BUCKET_BYTES=${settings.max_bucket_bytes}
+runcmd:
+  - [sh, -ec, "sshd -t && systemctl reload ssh"]
+  - [sh, -ec, "id pgbackup >/dev/null 2>&1 || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin pgbackup"]
+  - [install, -d, -o, root, -g, pgbackup, -m, '0750', /etc/pgbackup]
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, --now, logical-backup.timer]

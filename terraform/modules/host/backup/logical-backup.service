@@ -1,0 +1,28 @@
+[Unit]
+Description=Encrypted PostgreSQL logical backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=pgbackup
+Group=pgbackup
+EnvironmentFile=/etc/logical-backup.env
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=HOME=/run/logical-backup
+RuntimeDirectory=logical-backup
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I -B /usr/local/libexec/logical.py
+TimeoutStartSec=2h
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+LimitCORE=0
