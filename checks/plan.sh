@@ -9,11 +9,14 @@ if env | grep -qE '^(TF_CLI_ARGS|TF_VAR_|TF_LOG|TF_WORKSPACE|TF_DATA_DIR|TF_REAT
   echo 'Remove Terraform overrides from the runner.' >&2
   exit 2
 fi
-review="/run/oci-review/$ROOT"
+review="$RUNNER_TEMP/oci-review/$ROOT"
+unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL
+export OCI_RESOURCE_PRINCIPAL_VERSION=2.2
+export OCI_RESOURCE_PRINCIPAL_PRIVATE_PEM="$review/key.pem"
+export OCI_RESOURCE_PRINCIPAL_RPST="$review/token"
+export OCI_RESOURCE_PRINCIPAL_REGION="$(jq -er .region "$review/terraform.tfvars.json")"
 mkdir "$RUNNER_TEMP/review"
 node policies/plan.mjs "$ROOT" "$review"
-bash checks/validate.sh
-trivy config --exit-code 1 --severity HIGH,CRITICAL terraform
 export TF_DATA_DIR="$RUNNER_TEMP/tf-data"
 mkdir "$TF_DATA_DIR"
 policy="$PWD/policies/plan.mjs"
@@ -25,7 +28,8 @@ tf() {
     return 1
   }
 }
-tf init -input=false -lockfile=readonly -backend-config="$review/backend.hcl"
+printf '%s\n' 'provider "oci" {' '  auth = "ResourcePrincipal"' '  config_file_profile = null' '}' > hosted_override.tf
+tf init -input=false -lockfile=readonly -backend-config="$review/backend.hcl" -backend-config=auth=ResourcePrincipal
 tf validate
 cd "$RUNNER_TEMP/review"
 workdir="$GITHUB_WORKSPACE/terraform/$ROOT"

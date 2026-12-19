@@ -1,0 +1,39 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {exchange} from './oci-session.mjs'
+
+const env={
+  OCI_DOMAIN:'https://example.identity.oraclecloud.com',OCI_CLIENT_ID:'example',
+  OCI_CLIENT_SECRET:'mock',OCI_AUDIENCE:'plan',
+  ACTIONS_ID_TOKEN_REQUEST_URL:'https://example.actions.githubusercontent.com/token',
+  ACTIONS_ID_TOKEN_REQUEST_TOKEN:'mock'
+}
+
+test('exchange sends only the public key and scoped JWT to Oracle',async()=>{
+  let calls=0
+  const result=await exchange(env,'public',async(url,options)=>{
+    assert.equal(options.redirect,'error')
+    if (++calls===1) {
+      assert.equal(url.searchParams.get('audience'),'plan')
+      return Response.json({value:'mock-jwt'})
+    }
+    assert.equal(url,env.OCI_DOMAIN+'/oauth2/v1/token')
+    assert.equal(options.body.get('subject_token'),'mock-jwt')
+    assert.equal(options.body.get('public_key'),'public')
+    assert.equal(options.body.get('rpst_exp'),'20')
+    return Response.json({token:'mock-rpst'})
+  })
+  assert.equal(result,'mock-rpst')
+  assert.equal(calls,2)
+})
+test('reject unsafe domains and missing credentials before networking',async()=>{
+  let calls=0
+  for (const patch of [{OCI_DOMAIN:env.OCI_DOMAIN+'.example.org'},{OCI_CLIENT_SECRET:''},{ACTIONS_ID_TOKEN_REQUEST_URL:'http://example.org'}]) {
+    await assert.rejects(exchange({...env,...patch},'public',()=>calls++))
+  }
+  assert.equal(calls,0)
+})
+test('fail closed when Oracle denies the exchange',async()=>{
+  await assert.rejects(exchange(env,'public',async(_,options)=>options.body?
+    new Response(null,{status:403}):Response.json({value:'mock-jwt'})))
+})
