@@ -19,7 +19,7 @@ test('normalize Windows secret line endings and report only safe OAuth codes',as
       return Response.json({error,error_description:'private'},{status:401})
     }
     await assert.rejects(exchange({...env,OCI_CLIENT_SECRET:'mock\r\n'},'public',request,s=>{stage=s}),/Oracle rejected/)
-    assert.equal(stage,'OCI federation HTTP 401 ('+(error==='invalid_client'?error:'unclassified')+')')
+    assert.equal(stage,'OCI federation HTTP 401 ('+(error==='invalid_client'?error:'unclassified')+') — private')
   }
 })
 
