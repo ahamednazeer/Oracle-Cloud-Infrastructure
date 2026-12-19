@@ -14,7 +14,7 @@ test('normalize Windows secret line endings and report only safe OAuth codes',as
   for (const error of ['invalid_client','private server text']) {
     let stage
     const request=async(_,options)=>{
-      if (!options.body) return Response.json({value:'mock-jwt'})
+      if (!options.body) return Response.json({value:'e30.eyJhdWQiOiJwbGFuIn0.signature'})
       assert.equal(options.headers.Authorization,'Basic '+Buffer.from('example:mock').toString('base64'))
       return Response.json({error,error_description:'private'},{status:401})
     }
@@ -29,10 +29,10 @@ test('exchange sends only the public key and scoped JWT to Oracle',async()=>{
     assert.equal(options.redirect,'error')
     if (++calls===1) {
       assert.equal(url.searchParams.get('audience'),'plan')
-      return Response.json({value:'mock-jwt'})
+      return Response.json({value:'e30.eyJhdWQiOiJwbGFuIn0.signature'})
     }
     assert.equal(url,env.OCI_DOMAIN+'/oauth2/v1/token')
-    assert.equal(options.body.get('subject_token'),'mock-jwt')
+    assert.equal(options.body.get('subject_token'),'e30.eyJhdWQiOiJwbGFuIn0.signature')
     assert.equal(options.body.get('public_key'),'public')
     assert.equal(options.body.get('rpst_exp'),'20')
     return Response.json({token:'mock-rpst'})
@@ -53,5 +53,5 @@ test('reject unsafe domains and missing credentials before networking',async()=>
 })
 test('fail closed when Oracle denies the exchange',async()=>{
   await assert.rejects(exchange(env,'public',async(_,options)=>options.body?
-    new Response(null,{status:403}):Response.json({value:'mock-jwt'})))
+    new Response(null,{status:403}):Response.json({value:'e30.eyJhdWQiOiJwbGFuIn0.signature'})))
 })
