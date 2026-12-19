@@ -28,19 +28,9 @@ jobs:
         with:
           terraform_wrapper: false
           terraform_version: '1.17.3'
-      - name: Prepare verified tools and run offline checks
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y age
-          cd "$RUNNER_TEMP"
-          curl -fsSL https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o trivy.tar.gz
-          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz" | sha256sum -c -
-          tar -xzf trivy.tar.gz trivy
-          cd "$GITHUB_WORKSPACE"
-          bash checks/validate.sh
-          "$RUNNER_TEMP/trivy" config --exit-code 1 --severity HIGH,CRITICAL terraform
+      - name: Install age for encrypted remote plan
+        if: matrix.root != 'compartments' && vars.ENABLE_OCI_PLAN == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y age
       - name: Exchange GitHub OIDC for a scoped OCI session
         if: matrix.root == 'compartments' || vars.ENABLE_OCI_PLAN == 'true'
         shell: bash
@@ -90,4 +80,14 @@ jobs:
         with:
           terraform_wrapper: false
           terraform_version: '1.17.3'
-      - run: bash checks/validate.sh
+      - name: Install Trivy and run validation once
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash checks/validate.sh
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o trivy.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz" | sha256sum -c -
+          tar -xzf trivy.tar.gz trivy
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/trivy" config --exit-code 1 --severity HIGH,CRITICAL terraform
