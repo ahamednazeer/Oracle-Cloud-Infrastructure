@@ -9,6 +9,19 @@ const env={
   ACTIONS_ID_TOKEN_REQUEST_TOKEN:'mock'
 }
 
+test('normalize Windows secret line endings and report only safe OAuth codes',async()=>{
+  for (const error of ['invalid_client','private server text']) {
+    let stage
+    const request=async(_,options)=>{
+      if (!options.body) return Response.json({value:'mock-jwt'})
+      assert.equal(options.headers.Authorization,'Basic '+Buffer.from('example:mock').toString('base64'))
+      return Response.json({error,error_description:'private'},{status:401})
+    }
+    await assert.rejects(exchange({...env,OCI_CLIENT_SECRET:'mock\r\n'},'public',request,s=>{stage=s}),/Oracle rejected/)
+    assert.equal(stage,'OCI federation HTTP 401 ('+(error==='invalid_client'?error:'unclassified')+')')
+  }
+})
+
 test('exchange sends only the public key and scoped JWT to Oracle',async()=>{
   let calls=0
   const result=await exchange(env,'public',async(url,options)=>{
