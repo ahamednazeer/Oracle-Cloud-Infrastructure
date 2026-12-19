@@ -36,16 +36,21 @@ export async function exchange(env, publicKey, request=fetch) {
 }
 
 async function prepare(env) {
-  requireValue(['foundation','data','workload'].includes(env.ROOT))
+  requireValue(['compartments','foundation','data','workload'].includes(env.ROOT))
   const dir=join(env.RUNNER_TEMP,'oci-review',env.ROOT)
   mkdirSync(dir,{recursive:true,mode:0o700})
   const save=(name,value)=>writeFileSync(join(dir,name),value,{mode:0o600,flag:'wx'})
-  save('backend.hcl',env.BACKEND_HCL)
-  save('terraform.tfvars.json',env.INPUTS_JSON)
-  save('evidence.json',env.EVIDENCE_JSON)
-  execFileSync(process.execPath,['policies/plan.mjs',env.ROOT,dir],{
-    stdio:'ignore',env:{GITHUB_SHA:env.GITHUB_SHA,EVIDENCE_SHA256:env.EVIDENCE_SHA256}
-  })
+  if (env.ROOT==='compartments') {
+    const {tenancy_id,region,project,environment,profile,tags}=JSON.parse(env.INPUTS_JSON)
+    save('terraform.tfvars.json',JSON.stringify({tenancy_id,region,project,environment,profile,tags}))
+  } else {
+    save('backend.hcl',env.BACKEND_HCL)
+    save('terraform.tfvars.json',env.INPUTS_JSON)
+    save('evidence.json',env.EVIDENCE_JSON)
+    execFileSync(process.execPath,['policies/plan.mjs',env.ROOT,dir],{
+      stdio:'ignore',env:{GITHUB_SHA:env.GITHUB_SHA,EVIDENCE_SHA256:env.EVIDENCE_SHA256}
+    })
+  }
   const {publicKey,privateKey}=generateKeyPairSync('rsa',{
     modulusLength:2048,publicKeyEncoding:{type:'spki',format:'pem'},
     privateKeyEncoding:{type:'pkcs1',format:'pem'}

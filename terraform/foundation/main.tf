@@ -29,23 +29,6 @@ variable "network" {
   }
 }
 
-resource "oci_identity_compartment" "project" {
-  compartment_id = var.tenancy_id
-  name           = local.name
-  description    = "Project boundary for ${local.name}"
-  freeform_tags  = local.tags
-  enable_delete  = false
-  lifecycle { prevent_destroy = true }
-}
-resource "oci_identity_compartment" "scope" {
-  for_each       = toset(["platform", "production", "data"])
-  compartment_id = oci_identity_compartment.project.id
-  name           = "${local.name}-${each.key}"
-  description    = "Ownership boundary for ${each.key}"
-  freeform_tags  = local.tags
-  enable_delete  = false
-  lifecycle { prevent_destroy = true }
-}
 module "network" {
   source         = "../modules/network"
   compartment_id = oci_identity_compartment.scope["platform"].id
