@@ -7,10 +7,6 @@ on:
         type: choice
         required: true
         options: [foundation, data, workload]
-      run_id:
-        description: Successful dry-run ID at this commit
-        type: string
-        required: true
       attempt:
         description: Dry-run attempt
         type: string
@@ -36,16 +32,29 @@ jobs:
     timeout-minutes: 35
     env:
       ROOT: ${{ inputs.root }}
-      PLAN_RUN: ${{ inputs.run_id }}
       ATTEMPT: ${{ inputs.attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Find successful dry run for this exact commit
+        id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/infrastructure-plan.yml/runs" +            -f head_sha="$GITHUB_SHA" -f status=success -f per_page=100 |
+            jq -er --arg sha "$GITHUB_SHA" '
+              [.workflow_runs[] | select(.head_sha==$sha and .event=="workflow_dispatch" and
+                .path==".github/workflows/infrastructure-plan.yml" and .conclusion=="success")] |
+              max_by(.run_number) | [.id, .run_attempt] | @tsv' |
+            awk -F '\t' '{print "run_id="$1"\nattempt="$2}' >> "$GITHUB_OUTPUT"
       - name: Check workflow origin and exact revision
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          PLAN_RUN: ${{ steps.plan.outputs.run_id }}
+          ATTEMPT: ${{ steps.plan.outputs.attempt }}
         run: |
           [[ "$PLAN_RUN" =~ ^[0-9]+$ && "$ATTEMPT" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PLAN_RUN" |
@@ -57,8 +66,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.run_id }}
-          name: reviewed-${{ inputs.root }}-${{ inputs.run_id }}-${{ inputs.attempt }}
+          run-id: ${{ steps.plan.outputs.run_id }}
+          name: reviewed-${{ inputs.root }}-${{ steps.plan.outputs.run_id }}-${{ steps.plan.outputs.attempt }}
           path: ${{ runner.temp }}/review
       - name: Verify approval and apply saved plan only
         shell: bash
