@@ -68,7 +68,7 @@ async function prepare(env,stage) {
   }
   stage('ephemeral signing key creation')
   const {publicKey,privateKey}=generateKeyPairSync('rsa',{
-    modulusLength:2048,publicKeyEncoding:{type:'pkcs1',format:'pem'},
+    modulusLength:2048,publicKeyEncoding:{type:'spki',format:'pem'},
     privateKeyEncoding:{type:'pkcs1',format:'pem'}
   })
   const token=await exchange(env,publicKey,fetch,stage)
