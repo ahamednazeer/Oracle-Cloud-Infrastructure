@@ -29,10 +29,9 @@ jobs:
           terraform_wrapper: false
           terraform_version: '1.17.3'
       - name: Install age for encrypted remote plan
-        if: matrix.root != 'compartments' && vars.ENABLE_OCI_PLAN == 'true'
+        if: matrix.root != 'compartments'
         run: sudo apt-get update -qq && sudo apt-get install -y age
       - name: Exchange GitHub OIDC for a scoped OCI session
-        if: matrix.root == 'compartments' || vars.ENABLE_OCI_PLAN == 'true'
         shell: bash
         env:
           ROOT: ${{ matrix.root }}
@@ -49,7 +48,7 @@ jobs:
         if: matrix.root == 'compartments'
         run: bash checks/preview.sh
       - name: Plan, evaluate and encrypt
-        if: matrix.root != 'compartments' && vars.ENABLE_OCI_PLAN == 'true'
+        if: matrix.root != 'compartments'
         shell: bash
         env:
           ROOT: ${{ matrix.root }}
@@ -60,7 +59,7 @@ jobs:
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/oci-review" "$RUNNER_TEMP/tf-data"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: matrix.root != 'compartments' && vars.ENABLE_OCI_PLAN == 'true'
+        if: matrix.root != 'compartments'
         with:
           name: reviewed-${{ matrix.root }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
