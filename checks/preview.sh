@@ -20,7 +20,8 @@ cd "$dir"
 terraform init -input=false -lockfile=readonly
 terraform validate
 terraform plan -input=false -no-color -out=preview >plan.log 2>&1 || {
-  echo "::error::Live OCI plan failed. Check the resource principal, ListRegionSubscriptions grant and home region."
+  reason="$(grep -m1 '^Error:' plan.log | sed -E 's/ocid1\.[A-Za-z0-9._-]+/[OCID]/g; s/[A-Za-z0-9_-]{48,}/[redacted]/g' | cut -c1-240 || true)"
+  echo "::error::Live OCI plan failed. ${reason:-Terraform returned no safe error summary.}"
   exit 1
 }
 terraform show -json preview 2>show.log | jq -e '
