@@ -3,10 +3,17 @@ set -euo pipefail
 umask 077
 unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL
 dir="${RUNNER_TEMP:?}/oci-review/compartments"
-export OCI_RESOURCE_PRINCIPAL_VERSION=2.2
-export OCI_RESOURCE_PRINCIPAL_PRIVATE_PEM="$dir/key.pem"
-export OCI_RESOURCE_PRINCIPAL_RPST="$dir/token"
-export OCI_RESOURCE_PRINCIPAL_REGION="$(jq -er .region "$dir/terraform.tfvars.json")"
+mkdir -p "$HOME/.oci"
+install -m 600 "$dir/key.pem" "$HOME/.oci/key.pem"
+install -m 600 "$dir/token" "$HOME/.oci/token"
+{
+  printf '[DEFAULT]\n'
+  printf 'tenancy=%s\n' "$(jq -er .tenancy_id "$dir/terraform.tfvars.json")"
+  printf 'region=%s\n' "$(jq -er .region "$dir/terraform.tfvars.json")"
+  printf 'key_file=%s\n' "$HOME/.oci/key.pem"
+  printf 'security_token_file=%s\n' "$HOME/.oci/token"
+} > "$HOME/.oci/config"
+chmod 600 "$HOME/.oci/config"
 export TF_IN_AUTOMATION=1 CHECKPOINT_DISABLE=1
 cp terraform/foundation/{compartments.tf,.terraform.lock.hcl} checks/preview.tf "$dir/"
 cd "$dir"

@@ -8,7 +8,7 @@ terraform {
   }
 }
 provider "oci" {
-  auth         = "ResourcePrincipal"
-  region       = var.region
-  tenancy_ocid = var.tenancy_id
+  auth                = "SecurityToken"
+  config_file_profile = "DEFAULT"
+  region              = var.region
 }
