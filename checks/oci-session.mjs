@@ -35,9 +35,8 @@ export async function exchange(env, publicKey, request=fetch, stage=()=>{}) {
     headers:{Authorization:'Basic '+Buffer.from(id+':'+secret).toString('base64')},
     body:new URLSearchParams({
       grant_type:'urn:ietf:params:oauth:grant-type:token-exchange',
-      requested_token_type:'urn:oci:token-type:oci-rpst',
-      subject_token_type:'jwt',subject_token:jwt,public_key:publicKey,
-      res_type:'githubactions',rpst_exp:'20'
+      requested_token_type:'urn:oci:token-type:oci-upst',
+      subject_token_type:'jwt',subject_token:jwt,public_key:publicKey
     })
   })
   stage('OCI federation response HTTP '+response.status)
@@ -73,10 +72,10 @@ async function prepare(env,stage) {
   }
   stage('ephemeral signing key creation')
   const {publicKey,privateKey}=generateKeyPairSync('rsa',{
-    modulusLength:2048,publicKeyEncoding:{type:'spki',format:'pem'},
+    modulusLength:2048,publicKeyEncoding:{type:'spki',format:'der'},
     privateKeyEncoding:{type:'pkcs1',format:'pem'}
   })
-  const token=await exchange(env,publicKey,fetch,stage)
+  const token=await exchange(env,publicKey.toString('base64'),fetch,stage)
   stage('temporary credential storage')
   save('key.pem',privateKey)
   save('token',token)
