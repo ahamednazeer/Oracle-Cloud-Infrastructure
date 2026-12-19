@@ -55,7 +55,15 @@ export async function exchange(env, publicKey, request=fetch, stage=()=>{}) {
 }
 
 async function prepare(env,stage) {
+  stage('protected input validation')
   requireValue(['compartments','foundation','data','workload'].includes(env.ROOT))
+  if (env.ROOT!=='compartments') {
+    const missing=['BACKEND_HCL','INPUTS_JSON','EVIDENCE_JSON','EVIDENCE_SHA256']
+      .filter(name=>!env[name]?.trim())
+    if (missing.length) throw Error('Missing protected remote-plan inputs: '+missing.join(', '))
+  } else if (!env.INPUTS_JSON?.trim()) {
+    throw Error('Missing protected compartment-preview inputs: INPUTS_JSON')
+  }
   const dir=join(env.RUNNER_TEMP,'oci-review',env.ROOT)
   mkdirSync(dir,{recursive:true,mode:0o700})
   const save=(name,value)=>writeFileSync(join(dir,name),value,{mode:0o600,flag:'wx'})
@@ -83,8 +91,8 @@ async function prepare(env,stage) {
 
 if (resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const steps=[]
-  prepare(process.env,value=>{steps.push(value)}).catch(()=>{
-    console.error('::error::Authentication failed. Diagnostics: '+steps.join(' | ')+'. Credentials and response bodies withheld.')
+  prepare(process.env,value=>{steps.push(value)}).catch(error=>{
+    console.error('::error::'+String(error.message).replace(/[\r\n]/g,' ').slice(0,300)+' Diagnostics: '+steps.join(' | ')+'. Credentials and response bodies withheld.')
     process.exitCode=1
   })
 }
