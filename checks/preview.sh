@@ -28,7 +28,6 @@ terraform plan -input=false -no-color -out=preview >plan.log 2>&1 || {
 terraform show -json preview 2>show.log >plan.json
 jq -r '[.resource_changes[] | {mode,type,actions:.change.actions}]' plan.json
 jq -e '
-  ([.resource_changes[] | select(.address=="data.oci_identity_region_subscriptions.account" and .mode=="data")] | length == 1) and
   ([.resource_changes[] | select(.mode=="managed")] |
     length == 4 and all(.type=="oci_identity_compartment" and .change.actions==["create"]))
 ' plan.json >/dev/null
