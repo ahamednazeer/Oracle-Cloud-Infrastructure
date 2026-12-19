@@ -40,7 +40,8 @@ export async function exchange(env, publicKey, request=fetch, stage=()=>{}) {
   if (!response.ok) {
     const codes=['invalid_client','invalid_grant','invalid_request','unauthorized_client','unsupported_grant_type','access_denied','invalid_scope']
     const code=codes.includes(body.error)?body.error:'unclassified'
-    stage('OCI federation HTTP '+response.status+' ('+code+')')
+    const detail=String(body.error_description??'').replace(/[A-Za-z0-9_-]{32,}/g,'[redacted]').replace(/\s+/g,' ').slice(0,240)
+    stage('OCI federation HTTP '+response.status+' ('+code+')'+(detail?' — '+detail:''))
     throw Error('Oracle rejected token exchange')
   }
   stage('OCI resource principal token field')
