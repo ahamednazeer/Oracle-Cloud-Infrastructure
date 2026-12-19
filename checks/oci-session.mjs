@@ -24,6 +24,11 @@ export async function exchange(env, publicKey, request=fetch, stage=()=>{}) {
   requireValue(github.ok)
   const {value:jwt}=await github.json()
   requireValue(typeof jwt==='string' && jwt.length>0)
+  const parts=jwt.split('.')
+  requireValue(parts.length===3)
+  const claims=JSON.parse(Buffer.from(parts[1],'base64url').toString())
+  const safeClaims=['iss','aud','repository_id','workflow_ref','event_name','environment','ref','sub']
+  stage('GitHub token claims '+JSON.stringify(Object.fromEntries(safeClaims.filter(k=>claims[k]!==undefined).map(k=>[k,claims[k]]))))
   stage('OCI federation request')
   const response=await request(domain+'/oauth2/v1/token',{
     ...options,method:'POST',
