@@ -11,17 +11,17 @@ case "${ENV:-}" in
 esac
 
 case "${STACK:-}" in
+  bootstrap)   stack_dir="bootstrap/oci" ;;
   platform)    stack_dir="stacks/oci/platform" ;;
   data)        stack_dir="stacks/oci/data" ;;
   application) stack_dir="stacks/oci/application" ;;
   *)
-    echo "::error::Invalid STACK '${STACK:-}' for remote apply. Expected platform, data, or application."
+    echo "::error::Invalid STACK '${STACK:-}'. Expected bootstrap, platform, data, or application."
     exit 2
     ;;
 esac
 
 backend_file="$PWD/environments/oci/$ENV/backend-$STACK.hcl"
-[[ -f "$backend_file" ]] || { echo "::error::Missing $backend_file"; exit 2; }
 
 work_dir="${RUNNER_TEMP:?}/oci-work/$STACK"
 artifact_dir="${RUNNER_TEMP:?}/plan-artifact"
@@ -50,15 +50,24 @@ expected_sha="$(awk '$2 == "plan.tfplan" { print $1 }' "$artifact_dir/SHA256SUMS
 printf '%s  %s\n' "$expected_sha" "$plan_file" | sha256sum -c -
 
 echo "==> Initializing $stack_dir ($ENV)"
-[[ -n "${OCI_STATE_BUCKET:-}" && -n "${OCI_NAMESPACE:-}" ]] || { echo "::error::Missing OCI_STATE_BUCKET or OCI_NAMESPACE variable"; exit 2; }
-terraform -chdir="$stack_dir" init -input=false -lockfile=readonly \
-  -backend-config="$backend_file" \
-  -backend-config="bucket=$OCI_STATE_BUCKET" \
-  -backend-config="namespace=$OCI_NAMESPACE" >"$work_dir/init.log" 2>&1 || {
-  echo "::error::terraform init failed:"
-  tail -n 40 "$work_dir/init.log" | redact
-  exit 1
-}
+if [[ "$STACK" == "bootstrap" ]]; then
+  terraform -chdir="$stack_dir" init -input=false -lockfile=readonly >"$work_dir/init.log" 2>&1 || {
+    echo "::error::terraform init failed:"
+    tail -n 40 "$work_dir/init.log" | redact
+    exit 1
+  }
+else
+  [[ -f "$backend_file" ]] || { echo "::error::Missing $backend_file"; exit 2; }
+  [[ -n "${OCI_STATE_BUCKET:-}" && -n "${OCI_NAMESPACE:-}" ]] || { echo "::error::Missing OCI_STATE_BUCKET or OCI_NAMESPACE variable"; exit 2; }
+  terraform -chdir="$stack_dir" init -input=false -lockfile=readonly \
+    -backend-config="$backend_file" \
+    -backend-config="bucket=$OCI_STATE_BUCKET" \
+    -backend-config="namespace=$OCI_NAMESPACE" >"$work_dir/init.log" 2>&1 || {
+    echo "::error::terraform init failed:"
+    tail -n 40 "$work_dir/init.log" | redact
+    exit 1
+  }
+fi
 
 echo "==> Re-evaluating OPA/Conftest policies before apply"
 terraform -chdir="$stack_dir" show -json "$plan_file" >"$work_dir/plan.json"

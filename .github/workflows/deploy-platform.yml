@@ -9,11 +9,12 @@ on:
         required: true
         default: "prod"
         options: [prod, dev]
-      apply:
-        description: "Run gated Apply after Plan review (uncheck for Plan-only dry run)"
-        type: boolean
-        required: false
-        default: false
+      action:
+        description: "Action to run"
+        type: choice
+        required: true
+        default: "plan"
+        options: [plan, apply]
 
 permissions:
   contents: read
@@ -29,5 +30,5 @@ jobs:
     with:
       stack: platform
       environment: ${{ inputs.environment }}
-      apply: ${{ inputs.apply }}
+      action: ${{ inputs.action }}
     secrets: inherit

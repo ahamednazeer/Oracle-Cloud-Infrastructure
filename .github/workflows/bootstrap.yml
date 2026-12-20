@@ -1,4 +1,4 @@
-name: "02 · OCI Bootstrap (State Preview)"
+name: "02 · OCI Bootstrap (State Bucket)"
 
 on:
   workflow_dispatch:
@@ -9,6 +9,12 @@ on:
         required: true
         default: "prod"
         options: [prod, dev]
+      action:
+        description: "Action to run"
+        type: choice
+        required: true
+        default: "plan"
+        options: [plan, apply]
 
 permissions:
   contents: read
@@ -24,5 +30,5 @@ jobs:
     with:
       stack: bootstrap
       environment: ${{ inputs.environment }}
-      apply: false
+      action: ${{ inputs.action }}
     secrets: inherit

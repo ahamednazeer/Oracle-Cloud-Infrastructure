@@ -11,11 +11,11 @@ on:
         description: "Target environment (dev or prod)"
         type: string
         required: true
-      apply:
-        description: "Run gated apply after plan approval"
-        type: boolean
+      action:
+        description: "Workflow action (plan or apply)"
+        type: string
         required: false
-        default: false
+        default: "plan"
 
 permissions:
   contents: read
@@ -104,7 +104,7 @@ jobs:
   apply:
     name: "Apply"
     needs: plan
-    if: inputs.apply && inputs.stack != 'bootstrap' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.ref_protected
+    if: inputs.action == 'apply' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.ref_protected
     environment: oci-${{ inputs.environment }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
