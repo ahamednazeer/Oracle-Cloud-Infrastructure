@@ -12,7 +12,17 @@ locals {
   use_platform_state = var.placement == null && var.state_bucket != null && var.state_namespace != null
   use_data_state     = (var.volume_id == null || var.backup == null) && var.state_bucket != null && var.state_namespace != null
 
-  placement = var.placement != null ? var.placement : data.terraform_remote_state.platform[0].outputs.placement
+  placement = var.placement != null ? var.placement : {
+    production_id = data.terraform_remote_state.platform[0].outputs.placement.production_id
+    data_id       = data.terraform_remote_state.platform[0].outputs.placement.data_id
+    network = {
+      vcn_id            = data.terraform_remote_state.platform[0].outputs.placement.network.vcn_id
+      public_subnet_id  = data.terraform_remote_state.platform[0].outputs.placement.network.public_subnet_id
+      private_subnet_id = data.terraform_remote_state.platform[0].outputs.placement.network.private_subnet_id
+      host_nsg_id       = data.terraform_remote_state.platform[0].outputs.placement.network.host_nsg_id
+      lb_nsg_id         = data.terraform_remote_state.platform[0].outputs.placement.network.lb_nsg_id
+    }
+  }
   volume_id = var.volume_id != null ? var.volume_id : data.terraform_remote_state.data[0].outputs.volume_id
   ad        = var.host.ad != null ? var.host.ad : data.oci_identity_availability_domains.home[0].availability_domains[0].name
 
