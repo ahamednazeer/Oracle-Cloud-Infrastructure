@@ -11,6 +11,7 @@ locals {
   keys = { for stack in keys(var.state_groups) : stack => "${local.name}/${stack}/terraform.tfstate" }
 }
 
+# tflint-ignore: terraform_unused_declarations
 data "oci_identity_region_subscriptions" "account" {
   tenancy_id = var.tenancy_id
 

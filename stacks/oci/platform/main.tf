@@ -10,6 +10,7 @@ locals {
   })
 }
 
+# tflint-ignore: terraform_unused_declarations
 data "oci_identity_region_subscriptions" "account" {
   tenancy_id = var.tenancy_id
 

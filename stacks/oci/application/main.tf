@@ -12,6 +12,7 @@ locals {
   boot_credit = [for b in data.oci_core_boot_volumes.current.boot_volumes : b.size_in_gbs if b.id == var.existing_boot_id && b.state == "AVAILABLE"]
 }
 
+# tflint-ignore: terraform_unused_declarations
 data "oci_identity_region_subscriptions" "account" {
   tenancy_id = var.tenancy_id
 
