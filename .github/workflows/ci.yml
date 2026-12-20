@@ -75,7 +75,18 @@ jobs:
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/checkov-venv"
           "$RUNNER_TEMP/checkov-venv/bin/pip" install --quiet "checkov>=3.2.0,<4.0.0"
-          "$RUNNER_TEMP/checkov-venv/bin/checkov" --config-file .checkov.yaml -d . -o cli -o github_failed_only
+          set +e
+          "$RUNNER_TEMP/checkov-venv/bin/checkov" --config-file .checkov.yaml -d . -o json > "$RUNNER_TEMP/checkov.json"
+          rc=$?
+          set -e
+          if [[ "$rc" -ne 0 ]]; then
+            jq -r '
+              (if type == "array" then . else [.] end)[] |
+              .results.failed_checks[]? |
+              "::error file=\(.file_path | ltrimstr("/")),line=\(.file_line_range[0] // 1)::\(.check_id) [\(.resource)] \(.check_name)"
+            ' "$RUNNER_TEMP/checkov.json"
+            exit "$rc"
+          fi
 
   policy-verify:
     name: "OPA / Conftest policy unit tests"
