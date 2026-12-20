@@ -81,8 +81,20 @@ if ! terraform -chdir="$stack_dir" apply -input=false -no-color -lock-timeout=60
   exit 1
 fi
 
+apply_summary="$(grep -E '(Creation complete|Modifications complete|Destruction complete|Apply complete!)' "$work_dir/apply.log" | redact || true)"
+if [[ -n "$apply_summary" ]]; then
+  echo "$apply_summary"
+fi
+
 {
   echo "### OCI Terraform Apply Complete (\`${ENV}/${STACK}\`)"
   echo "- Verified plan SHA-256: \`${expected_sha}\`"
   echo "- OPA/Conftest pre-apply check: **PASSED**"
+  if [[ -n "$apply_summary" ]]; then
+    echo ""
+    echo "#### Applied Changes"
+    echo '```'
+    echo "$apply_summary"
+    echo '```'
+  fi
 } >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
