@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
 import test from 'node:test'
-import { computeMd5Fingerprint, exchange, readHclStringVar } from './oci-session.mjs'
+import { buildStackVars, computeMd5Fingerprint, exchange, readHclStringVar } from './oci-session.mjs'
 
 const baseEnv = {
   OCI_DOMAIN: 'https://idcs-example.identity.oraclecloud.com',
@@ -75,4 +75,23 @@ test('readHclStringVar extracts tenancy_id and region from tfvars', () => {
   assert.equal(readHclStringVar(sample, 'tenancy_id'), 'ocid1.tenancy.oc1..abc')
   assert.equal(readHclStringVar(sample, 'region'), 'ap-hyderabad-1')
   assert.equal(readHclStringVar(sample, 'missing'), null)
+})
+
+test('buildStackVars assembles platform vars from individual GitHub variables and secrets', () => {
+  const vars = buildStackVars('platform', {
+    ENV: 'prod',
+    OCI_TENANCY_ID: 'ocid1.tenancy.oc1..abc',
+    ALERT_EMAIL: 'ops@example.com',
+    ADMIN_CIDR: '203.0.113.10/32',
+    OCI_GROUP_DISCOVERY: 'ocid1.group.oc1..1',
+    OCI_GROUP_PLANNER: 'ocid1.group.oc1..2',
+    OCI_GROUP_WORKLOAD: 'ocid1.group.oc1..3',
+    OCI_GROUP_STORAGE: 'ocid1.group.oc1..4',
+    OCI_GROUP_BACKUP: 'ocid1.group.oc1..5',
+    OCI_GROUP_RECOVERY: 'ocid1.group.oc1..6',
+    OCI_GROUP_OPERATOR: 'ocid1.group.oc1..7'
+  })
+  assert.equal(vars.tenancy_id, 'ocid1.tenancy.oc1..abc')
+  assert.equal(vars.network.admin_cidr, '203.0.113.10/32')
+  assert.equal(vars.groups.operator, 'ocid1.group.oc1..7')
 })

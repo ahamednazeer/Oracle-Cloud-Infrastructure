@@ -55,9 +55,33 @@ jobs:
           OCI_AUDIENCE: ${{ vars.OCI_AUDIENCE }}
           OCI_CLIENT_ID: ${{ vars.OCI_CLIENT_ID }}
           OCI_REGION: ${{ vars.OCI_REGION }}
+          OCI_NAMESPACE: ${{ vars.OCI_NAMESPACE }}
+          OCI_STATE_BUCKET: ${{ vars.OCI_STATE_BUCKET }}
+          OCI_AD: ${{ vars.OCI_AD }}
+          UBUNTU_IMAGE_NAME: ${{ vars.UBUNTU_IMAGE_NAME }}
           OCI_TENANCY_ID: ${{ secrets.OCI_TENANCY_ID }}
           OCI_CLIENT_SECRET: ${{ secrets.OCI_CLIENT_SECRET }}
-          SECRET_VARS_JSON: ${{ secrets.SECRET_VARS_JSON }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+          ADMIN_CIDR: ${{ secrets.ADMIN_CIDR }}
+          OCI_GROUP_DISCOVERY: ${{ secrets.OCI_GROUP_DISCOVERY }}
+          OCI_GROUP_PLANNER: ${{ secrets.OCI_GROUP_PLANNER }}
+          OCI_GROUP_WORKLOAD: ${{ secrets.OCI_GROUP_WORKLOAD }}
+          OCI_GROUP_STORAGE: ${{ secrets.OCI_GROUP_STORAGE }}
+          OCI_GROUP_BACKUP: ${{ secrets.OCI_GROUP_BACKUP }}
+          OCI_GROUP_RECOVERY: ${{ secrets.OCI_GROUP_RECOVERY }}
+          OCI_GROUP_OPERATOR: ${{ secrets.OCI_GROUP_OPERATOR }}
+          DATA_COMPARTMENT_ID: ${{ vars.DATA_COMPARTMENT_ID }}
+          PRODUCTION_COMPARTMENT_ID: ${{ vars.PRODUCTION_COMPARTMENT_ID }}
+          VCN_ID: ${{ vars.VCN_ID }}
+          PUBLIC_SUBNET_ID: ${{ vars.PUBLIC_SUBNET_ID }}
+          PRIVATE_SUBNET_ID: ${{ vars.PRIVATE_SUBNET_ID }}
+          HOST_NSG_ID: ${{ vars.HOST_NSG_ID }}
+          LB_NSG_ID: ${{ vars.LB_NSG_ID }}
+          DATA_VOLUME_ID: ${{ vars.DATA_VOLUME_ID }}
+          EXISTING_VOLUME_ID: ${{ vars.EXISTING_VOLUME_ID }}
+          BACKUP_INSTANCE_ID: ${{ vars.BACKUP_INSTANCE_ID }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
         run: node pipelines/scripts/oci-session.mjs
 
       - name: Run Terraform plan and OPA/Conftest policy checks

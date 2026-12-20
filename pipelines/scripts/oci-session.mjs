@@ -18,6 +18,103 @@ export function readHclStringVar(tfvarsText, name) {
   return match ? match[1] : null
 }
 
+export function buildStackVars(stack, env) {
+  const out = {}
+  const opt = k => (env[k]?.trim() ? env[k].trim() : null)
+
+  if (opt('OCI_TENANCY_ID')) out.tenancy_id = opt('OCI_TENANCY_ID')
+
+  if (stack === 'bootstrap') {
+    out.state_compartment_id = opt('OCI_STATE_COMPARTMENT_ID') || opt('OCI_TENANCY_ID')
+    if (opt('OCI_STATE_BUCKET')) out.bucket_name = opt('OCI_STATE_BUCKET')
+    if (opt('OCI_GROUP_PLANNER') && opt('OCI_GROUP_OPERATOR') && opt('OCI_GROUP_STORAGE') && opt('OCI_GROUP_WORKLOAD')) {
+      out.state_groups = {
+        platform: { planner: opt('OCI_GROUP_PLANNER'), writer: opt('OCI_GROUP_OPERATOR') },
+        data: { planner: opt('OCI_GROUP_PLANNER'), writer: opt('OCI_GROUP_STORAGE') },
+        application: { planner: opt('OCI_GROUP_PLANNER'), writer: opt('OCI_GROUP_WORKLOAD') }
+      }
+    }
+  } else if (stack === 'platform') {
+    if (opt('ALERT_EMAIL')) out.alert_email = opt('ALERT_EMAIL')
+    const roleMap = {
+      discovery: opt('OCI_GROUP_DISCOVERY'),
+      planner: opt('OCI_GROUP_PLANNER'),
+      workload: opt('OCI_GROUP_WORKLOAD'),
+      storage: opt('OCI_GROUP_STORAGE'),
+      backup: opt('OCI_GROUP_BACKUP'),
+      recovery: opt('OCI_GROUP_RECOVERY'),
+      operator: opt('OCI_GROUP_OPERATOR')
+    }
+    if (Object.values(roleMap).every(Boolean)) out.groups = roleMap
+    if (opt('ADMIN_CIDR')) {
+      out.network = {
+        dns_label: opt('VCN_DNS_LABEL') || (env.ENV === 'prod' ? 'aitraderprod' : 'aitraderdev'),
+        vcn_cidr: opt('VCN_CIDR') || (env.ENV === 'prod' ? '10.20.0.0/16' : '10.30.0.0/16'),
+        public_cidr: opt('PUBLIC_CIDR') || (env.ENV === 'prod' ? '10.20.1.0/24' : '10.30.1.0/24'),
+        private_cidr: opt('PRIVATE_CIDR') || (env.ENV === 'prod' ? '10.20.2.0/24' : '10.30.2.0/24'),
+        admin_cidr: opt('ADMIN_CIDR'),
+        allow_http_egress: opt('ALLOW_HTTP_EGRESS') === 'true',
+        bastion_ttl: Number(opt('BASTION_TTL') || 3600)
+      }
+    }
+  } else if (stack === 'data') {
+    if (opt('OCI_AD')) out.ad = opt('OCI_AD')
+    if (opt('DATA_COMPARTMENT_ID')) out.data_id = opt('DATA_COMPARTMENT_ID')
+    if (opt('EXISTING_VOLUME_ID')) out.existing_volume_id = opt('EXISTING_VOLUME_ID')
+    if (opt('BACKUP_INSTANCE_ID')) out.backup_instance_id = opt('BACKUP_INSTANCE_ID')
+  } else if (stack === 'application') {
+    if (opt('ALERT_EMAIL')) out.alert_email = opt('ALERT_EMAIL')
+    if (opt('DATA_VOLUME_ID')) out.volume_id = opt('DATA_VOLUME_ID')
+    if (opt('EXISTING_BOOT_ID')) out.existing_boot_id = opt('EXISTING_BOOT_ID')
+    if (
+      opt('PRODUCTION_COMPARTMENT_ID') &&
+      opt('DATA_COMPARTMENT_ID') &&
+      opt('VCN_ID') &&
+      opt('PUBLIC_SUBNET_ID') &&
+      opt('PRIVATE_SUBNET_ID') &&
+      opt('HOST_NSG_ID') &&
+      opt('LB_NSG_ID')
+    ) {
+      out.placement = {
+        production_id: opt('PRODUCTION_COMPARTMENT_ID'),
+        data_id: opt('DATA_COMPARTMENT_ID'),
+        network: {
+          vcn_id: opt('VCN_ID'),
+          public_subnet_id: opt('PUBLIC_SUBNET_ID'),
+          private_subnet_id: opt('PRIVATE_SUBNET_ID'),
+          host_nsg_id: opt('HOST_NSG_ID'),
+          lb_nsg_id: opt('LB_NSG_ID')
+        }
+      }
+    }
+    if (opt('OCI_AD') && opt('UBUNTU_IMAGE_NAME') && opt('SSH_PUBLIC_KEY')) {
+      out.host = {
+        ad: opt('OCI_AD'),
+        fd: opt('OCI_FD') || 'FAULT-DOMAIN-1',
+        image_name: opt('UBUNTU_IMAGE_NAME'),
+        shape: 'VM.Standard.A1.Flex',
+        ocpus: Number(opt('HOST_OCPUS') || 2),
+        memory_gb: Number(opt('HOST_MEMORY_GB') || 12),
+        boot_gb: Number(opt('HOST_BOOT_GB') || 50),
+        ssh_public_key: opt('SSH_PUBLIC_KEY')
+      }
+    }
+    if (opt('OCI_NAMESPACE') && opt('BACKUP_AGE_RECIPIENT')) {
+      const envName = env.ENV || 'prod'
+      const maxDump = Number(opt('BACKUP_MAX_DUMP_BYTES') || (envName === 'prod' ? 500000000 : 250000000))
+      out.backup = {
+        bucket: opt('LOGICAL_BACKUP_BUCKET') || `ai-trader-${envName}-logical`,
+        namespace: opt('OCI_NAMESPACE'),
+        recipient: opt('BACKUP_AGE_RECIPIENT'),
+        max_dump_bytes: maxDump,
+        max_bucket_bytes: 4 * maxDump
+      }
+    }
+  }
+
+  return out
+}
+
 export async function exchange(env, publicKeyBase64, request = fetch, stage = () => {}) {
   stage('OCI client settings')
   const { OCI_DOMAIN: domain, OCI_AUDIENCE: aud, OCI_CLIENT_ID: id } = env
@@ -109,10 +206,9 @@ export async function prepare(env, stage = () => {}) {
   const workDir = join(env.RUNNER_TEMP, 'oci-work', env.STACK)
   mkdirSync(workDir, { recursive: true, mode: 0o700 })
 
-  if (env.SECRET_VARS_JSON?.trim()) {
-    const parsed = JSON.parse(env.SECRET_VARS_JSON)
-    requireValue(parsed && typeof parsed === 'object' && !Array.isArray(parsed), 'SECRET_VARS_JSON must be a JSON object')
-    writeFileSync(join(workDir, 'secrets.tfvars.json'), JSON.stringify(parsed), { mode: 0o600 })
+  const runtimeVars = buildStackVars(env.STACK, env)
+  if (Object.keys(runtimeVars).length > 0) {
+    writeFileSync(join(workDir, 'secrets.tfvars.json'), JSON.stringify(runtimeVars), { mode: 0o600 })
   }
 
   stage('ephemeral RSA key generation')

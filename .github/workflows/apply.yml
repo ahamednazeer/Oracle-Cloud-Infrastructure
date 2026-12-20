@@ -90,7 +90,6 @@ jobs:
           OCI_REGION: ${{ vars.OCI_REGION }}
           OCI_TENANCY_ID: ${{ secrets.OCI_TENANCY_ID }}
           OCI_CLIENT_SECRET: ${{ secrets.OCI_CLIENT_SECRET }}
-          SECRET_VARS_JSON: ${{ secrets.SECRET_VARS_JSON }}
         run: node pipelines/scripts/oci-session.mjs
 
       - name: Verify checksum, re-check OPA policies, and apply saved plan
