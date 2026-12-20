@@ -75,7 +75,7 @@ jobs:
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/checkov-venv"
           "$RUNNER_TEMP/checkov-venv/bin/pip" install --quiet "checkov>=3.2.0,<4.0.0"
-          "$RUNNER_TEMP/checkov-venv/bin/checkov" --config-file .checkov.yaml -d .
+          "$RUNNER_TEMP/checkov-venv/bin/checkov" --config-file .checkov.yaml -d . -o cli -o github_failed_only
 
   policy-verify:
     name: "OPA / Conftest policy unit tests"
