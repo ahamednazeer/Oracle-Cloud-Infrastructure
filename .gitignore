@@ -3,11 +3,16 @@
 *.tfplan*
 *.plan
 *.tfvars
+!environments/oci/*/*.tfvars
+*.secret.tfvars
+*.local.tfvars
 *.tfvars.json
+!*.tfvars.json.example
 *.auto.tfvars*
 *.pem
 *.key
 *.p12
+*.age
 .env*
 !.env.example
 .oci/
@@ -20,5 +25,9 @@ plan.json
 *.out
 *.log
 *.tfbackend
+!*.tfbackend.example
+*.hcl.local
 *.zip
 *.tar*
+__pycache__/
+*.pyc

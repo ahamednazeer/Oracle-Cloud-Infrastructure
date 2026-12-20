@@ -1,6 +1,0 @@
-# Non-secret backend settings. Supply via -backend-config outside Git.
-bucket = ""
-namespace = ""
-key = ""
-region = ""
-config_file_profile = ""

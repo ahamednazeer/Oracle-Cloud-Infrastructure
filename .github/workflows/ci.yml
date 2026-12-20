@@ -1,0 +1,92 @@
+name: "01 · CI Validate, Lint, Security & Policy"
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'bootstrap/**'
+      - 'modules/**'
+      - 'stacks/**'
+      - 'environments/**'
+      - 'policies/**'
+      - 'pipelines/**'
+      - '.github/**'
+      - '.tflint.hcl'
+      - '.checkov.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-test:
+    name: "Terraform fmt, validate & test"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-iac-tools
+      - name: Run offline validation, Terraform Test, Node & Python unit tests
+        run: bash pipelines/scripts/validate.sh
+
+  tflint:
+    name: "TFLint"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-iac-tools
+        with:
+          install-tflint: "true"
+      - name: Initialize and run TFLint
+        shell: bash
+        run: |
+          set -euo pipefail
+          tflint --init --config="$PWD/.tflint.hcl"
+          tflint --recursive --config="$PWD/.tflint.hcl"
+
+  security-scan:
+    name: "Security scan (Gitleaks & Checkov)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run Gitleaks secret scan
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="8.24.2"
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz" -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/bin" gitleaks
+          "$RUNNER_TEMP/bin/gitleaks" detect --source . --verbose --redact
+      - name: Run Checkov IaC security scan
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/checkov-venv"
+          "$RUNNER_TEMP/checkov-venv/bin/pip" install --quiet "checkov>=3.2.0,<4.0.0"
+          "$RUNNER_TEMP/checkov-venv/bin/checkov" --config-file .checkov.yaml -d .
+
+  policy-verify:
+    name: "OPA / Conftest policy unit tests"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-iac-tools
+        with:
+          install-conftest: "true"
+      - name: Verify OPA Rego policy unit tests
+        run: conftest verify -p policies

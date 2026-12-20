@@ -1,0 +1,8 @@
+# Default repository owners for infrastructure and pipeline changes.
+* @infrastructure-owners
+
+/.github/workflows/ @infrastructure-owners @security-owners
+/policies/ @infrastructure-owners @security-owners
+/pipelines/ @infrastructure-owners @security-owners
+/bootstrap/ @infrastructure-owners @security-owners
+/modules/oci/security/ @infrastructure-owners @security-owners

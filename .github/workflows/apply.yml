@@ -1,0 +1,109 @@
+name: "03 · OCI Apply (OIDC + Approval)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target OCI environment"
+        type: choice
+        required: true
+        default: "prod"
+        options: [dev, prod]
+      stack:
+        description: "Target remote OCI stack"
+        type: choice
+        required: true
+        options: [platform, data, application]
+      plan_run_id:
+        description: "Successful 02 · OCI Plan workflow run ID for this exact commit"
+        type: string
+        required: true
+      confirm:
+        description: "Type APPLY to authorize production changes"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: oci-${{ inputs.environment }}-${{ inputs.stack }}
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    name: "Apply ${{ inputs.environment }}/${{ inputs.stack }}"
+    if: inputs.confirm == 'APPLY' && github.ref_protected && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_attempt == '1'
+    environment: oci-apply-${{ inputs.environment }}-${{ inputs.stack }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-iac-tools
+        with:
+          install-conftest: "true"
+          install-age: "true"
+
+      - name: Verify plan workflow origin and exact commit SHA
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN_RUN_ID: ${{ inputs.plan_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$PLAN_RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::plan_run_id must be numeric"; exit 2; }
+          gh api -X GET "repos/$GITHUB_REPOSITORY/actions/runs/$PLAN_RUN_ID" |
+            jq -e --arg sha "$GITHUB_SHA" --arg branch "$GITHUB_REF_NAME" '
+              .head_sha == $sha and
+              .head_branch == $branch and
+              .event == "workflow_dispatch" and
+              .path == ".github/workflows/plan.yml" and
+              .conclusion == "success"
+            ' >/dev/null
+          latest_sha="$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)"
+          [[ "$latest_sha" == "$GITHUB_SHA" ]] || { echo "::error::Ref head moved since plan run"; exit 1; }
+
+      - name: Download reviewed plan artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.plan_run_id }}
+          name: plan-${{ inputs.environment }}-${{ inputs.stack }}-${{ inputs.plan_run_id }}
+          path: ${{ runner.temp }}/plan-artifact
+
+      - name: Exchange GitHub OIDC for scoped OCI writer SecurityToken
+        shell: bash
+        env:
+          ENV: ${{ inputs.environment }}
+          STACK: ${{ inputs.stack }}
+          OCI_DOMAIN: ${{ vars.OCI_DOMAIN }}
+          OCI_AUDIENCE: ${{ vars.OCI_AUDIENCE }}
+          OCI_CLIENT_ID: ${{ vars.OCI_CLIENT_ID }}
+          OCI_REGION: ${{ vars.OCI_REGION }}
+          OCI_TENANCY_ID: ${{ secrets.OCI_TENANCY_ID }}
+          OCI_CLIENT_SECRET: ${{ secrets.OCI_CLIENT_SECRET }}
+          SECRET_VARS_JSON: ${{ secrets.SECRET_VARS_JSON }}
+        run: node pipelines/scripts/oci-session.mjs
+
+      - name: Verify checksum, re-check OPA policies, and apply saved plan
+        shell: bash
+        env:
+          ENV: ${{ inputs.environment }}
+          STACK: ${{ inputs.stack }}
+          OCI_STATE_BUCKET: ${{ vars.OCI_STATE_BUCKET }}
+          OCI_NAMESPACE: ${{ vars.OCI_NAMESPACE }}
+          AGE_SECRET_KEY: ${{ secrets.AGE_SECRET_KEY }}
+          TF_VAR_tenancy_id: ${{ secrets.OCI_TENANCY_ID }}
+        run: bash pipelines/scripts/apply.sh
+
+      - name: Cleanup temporary OCI credentials and plan data
+        if: always()
+        run: rm -rf -- "$HOME/.oci" "$RUNNER_TEMP/oci-work" "$RUNNER_TEMP/plan-artifact"

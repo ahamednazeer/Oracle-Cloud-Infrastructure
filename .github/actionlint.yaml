@@ -1,5 +1,0 @@
-self-hosted-runner:
-  labels:
-    - oci-plan-ephemeral
-
-    - oci-apply-ephemeral
