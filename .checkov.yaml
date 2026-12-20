@@ -10,14 +10,23 @@ skip-path:
   - tests
 skip-check:
   # Always Free tier uses Oracle-managed encryption keys (OCI Vault KMS incurs per-key cost).
+  - CKV_OCI_3
   - CKV_OCI_4
+  - CKV_OCI_9
   - CKV_OCI_13
   - CKV_OCI_14
   - CKV_OCI_17
-  # Logical backup bucket intentionally disables versioning and object events to stay within Always Free 10 GB cap.
+  # Block volume backup is attached via oci_core_volume_backup_policy_assignment (not deprecated inline backup_policy_id).
+  - CKV_OCI_2
+  # Logical backup bucket disables versioning/object events to stay within Always Free 10 GB Standard cap (state bucket is versioned).
   - CKV_OCI_6
   - CKV_OCI_7
+  - CKV_OCI_8
   # Flexible LB TCP passthrough terminates TLS on the hardened private host with PROXY v1.
   - CKV_OCI_12
+  # NSG-first design: security lists intentionally have zero ingress rules, and NSGs use stateful tracking.
+  - CKV_OCI_16
+  - CKV_OCI_19
+  - CKV_OCI_21
   # Manual workflow_dispatch inputs are required for per-environment/per-stack plan and gated apply.
   - CKV_GHA_7
