@@ -36,7 +36,7 @@ redact() {
 
 echo "==> Initializing $stack_dir ($ENV)"
 if [[ "$STACK" == "bootstrap" ]]; then
-  terraform -chdir="$stack_dir" init -input=false -backend=false -lockfile=readonly >"$out_dir/init.log" 2>&1 || {
+  terraform -chdir="$stack_dir" init -input=false -lockfile=readonly >"$out_dir/init.log" 2>&1 || {
     echo "::error::terraform init failed:"
     tail -n 40 "$out_dir/init.log" | redact
     exit 1
