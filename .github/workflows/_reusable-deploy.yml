@@ -63,8 +63,6 @@ jobs:
           OCI_GROUP_BACKUP: ${{ secrets.OCI_GROUP_BACKUP }}
           OCI_GROUP_RECOVERY: ${{ secrets.OCI_GROUP_RECOVERY }}
           OCI_GROUP_OPERATOR: ${{ secrets.OCI_GROUP_OPERATOR }}
-          EXISTING_VOLUME_ID: ${{ vars.EXISTING_VOLUME_ID }}
-          BACKUP_INSTANCE_ID: ${{ vars.BACKUP_INSTANCE_ID }}
           SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
           BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
         run: node pipelines/scripts/oci-session.mjs

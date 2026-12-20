@@ -61,8 +61,6 @@ export function buildStackVars(stack, env) {
   } else if (stack === 'data') {
     if (opt('OCI_STATE_BUCKET')) out.state_bucket = opt('OCI_STATE_BUCKET')
     if (opt('OCI_NAMESPACE')) out.state_namespace = opt('OCI_NAMESPACE')
-    if (opt('EXISTING_VOLUME_ID')) out.existing_volume_id = opt('EXISTING_VOLUME_ID')
-    if (opt('BACKUP_INSTANCE_ID')) out.backup_instance_id = opt('BACKUP_INSTANCE_ID')
   } else if (stack === 'application') {
     if (opt('OCI_STATE_BUCKET')) out.state_bucket = opt('OCI_STATE_BUCKET')
     if (opt('OCI_NAMESPACE')) out.state_namespace = opt('OCI_NAMESPACE')

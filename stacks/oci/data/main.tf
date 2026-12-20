@@ -8,9 +8,11 @@ locals {
     CostProfile        = "always-free"
     DataClassification = "restricted"
   })
-  use_remote_state = var.data_id == null && var.state_bucket != null && var.state_namespace != null
-  data_id          = var.data_id != null ? var.data_id : data.terraform_remote_state.platform[0].outputs.placement.data_id
-  ad               = var.ad != null ? var.ad : data.oci_identity_availability_domains.home[0].availability_domains[0].name
+  use_remote_state   = var.state_bucket != null && var.state_namespace != null
+  data_id            = var.data_id != null ? var.data_id : data.terraform_remote_state.platform[0].outputs.placement.data_id
+  ad                 = var.ad != null ? var.ad : data.oci_identity_availability_domains.home[0].availability_domains[0].name
+  existing_volume_id = var.existing_volume_id != null ? var.existing_volume_id : (local.use_remote_state ? try(data.terraform_remote_state.self[0].outputs.volume_id, null) : null)
+  backup_instance_id = var.backup_instance_id != null ? var.backup_instance_id : (local.use_remote_state ? try(data.terraform_remote_state.application[0].outputs.instance_id, null) : null)
 }
 
 # tflint-ignore: terraform_unused_declarations
@@ -31,7 +33,7 @@ data "oci_identity_availability_domains" "home" {
 }
 
 data "terraform_remote_state" "platform" {
-  count   = local.use_remote_state ? 1 : 0
+  count   = var.data_id == null && local.use_remote_state ? 1 : 0
   backend = "oci"
   config = {
     auth                = "SecurityToken"
@@ -40,6 +42,32 @@ data "terraform_remote_state" "platform" {
     bucket              = var.state_bucket
     namespace           = var.state_namespace
     key                 = "${local.name}/platform/terraform.tfstate"
+  }
+}
+
+data "terraform_remote_state" "self" {
+  count   = var.existing_volume_id == null && local.use_remote_state ? 1 : 0
+  backend = "oci"
+  config = {
+    auth                = "SecurityToken"
+    config_file_profile = var.profile
+    region              = var.region
+    bucket              = var.state_bucket
+    namespace           = var.state_namespace
+    key                 = "${local.name}/data/terraform.tfstate"
+  }
+}
+
+data "terraform_remote_state" "application" {
+  count   = var.backup_instance_id == null && local.use_remote_state ? 1 : 0
+  backend = "oci"
+  config = {
+    auth                = "SecurityToken"
+    config_file_profile = var.profile
+    region              = var.region
+    bucket              = var.state_bucket
+    namespace           = var.state_namespace
+    key                 = "${local.name}/application/terraform.tfstate"
   }
 }
 
@@ -54,7 +82,7 @@ module "database" {
   ad                 = local.ad
   data_gb            = var.data_gb
   backup_days        = var.backup_days
-  existing_volume_id = var.existing_volume_id
-  backup_instance_id = var.backup_instance_id
+  existing_volume_id = local.existing_volume_id
+  backup_instance_id = local.backup_instance_id
   logical_backup     = var.logical_backup
 }
