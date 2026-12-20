@@ -50,16 +50,28 @@ variable "tags" {
   default     = {}
 }
 
+variable "state_bucket" {
+  description = "Remote OCI state bucket name used to auto-discover platform and data stack outputs."
+  type        = string
+  default     = null
+}
+
+variable "state_namespace" {
+  description = "Remote OCI Object Storage namespace used to auto-discover platform and data stack outputs."
+  type        = string
+  default     = null
+}
+
 variable "host" {
-  description = "Always Free A1 Flex compute host specification and Ubuntu 24.04 ARM64 image name."
+  description = "Always Free A1 Flex compute host specification (ad is auto-discovered when omitted)."
   type = object({
-    ad             = string
-    fd             = string
+    ad             = optional(string)
+    fd             = optional(string, "FAULT-DOMAIN-1")
     image_name     = string
-    shape          = string
-    ocpus          = number
-    memory_gb      = number
-    boot_gb        = number
+    shape          = optional(string, "VM.Standard.A1.Flex")
+    ocpus          = optional(number, 2)
+    memory_gb      = optional(number, 12)
+    boot_gb        = optional(number, 50)
     ssh_public_key = string
   })
   nullable = false
@@ -71,7 +83,7 @@ variable "host" {
 }
 
 variable "placement" {
-  description = "Platform stack placement outputs (compartments and network IDs)."
+  description = "Optional override for platform stack placement outputs (auto-discovered from remote state when null)."
   type = object({
     production_id = string
     data_id       = string
@@ -83,18 +95,18 @@ variable "placement" {
       lb_nsg_id         = string
     })
   })
-  nullable = false
+  default = null
 
   validation {
-    condition     = var.placement.production_id != var.placement.data_id && var.placement.network.host_nsg_id != var.placement.network.lb_nsg_id && var.placement.network.public_subnet_id != var.placement.network.private_subnet_id
+    condition     = var.placement == null ? true : (var.placement.production_id != var.placement.data_id && var.placement.network.host_nsg_id != var.placement.network.lb_nsg_id && var.placement.network.public_subnet_id != var.placement.network.private_subnet_id)
     error_message = "Supply independent data and production compartments and separate ingress and host networks."
   }
 }
 
 variable "volume_id" {
-  description = "Retained block volume OCID from the data stack."
+  description = "Optional override for retained block volume OCID (auto-discovered from data remote state when null)."
   type        = string
-  nullable    = false
+  default     = null
 }
 
 variable "existing_boot_id" {
@@ -103,8 +115,19 @@ variable "existing_boot_id" {
   default     = null
 }
 
+variable "backup_recipient" {
+  description = "Public age1... encryption recipient for encrypted PostgreSQL logical backups."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.backup_recipient == null ? true : can(regex("^age1[a-z0-9]{58}$", var.backup_recipient))
+    error_message = "Provide a valid public age1 recipient key."
+  }
+}
+
 variable "backup" {
-  description = "Data stack logical backup outputs plus public age encryption recipient."
+  description = "Optional full override for logical backup settings (auto-discovered from data remote state + backup_recipient when null)."
   type = object({
     bucket           = string
     namespace        = string
@@ -112,7 +135,7 @@ variable "backup" {
     max_dump_bytes   = number
     max_bucket_bytes = number
   })
-  nullable = false
+  default = null
 }
 
 variable "alert_email" {

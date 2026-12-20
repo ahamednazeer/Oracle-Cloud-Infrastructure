@@ -50,16 +50,28 @@ variable "tags" {
   default     = {}
 }
 
-variable "data_id" {
-  description = "Data compartment OCID from platform stack placement.data_id."
+variable "state_bucket" {
+  description = "Remote OCI state bucket name used to auto-discover upstream platform outputs."
   type        = string
-  nullable    = false
+  default     = null
+}
+
+variable "state_namespace" {
+  description = "Remote OCI Object Storage namespace used to auto-discover upstream platform outputs."
+  type        = string
+  default     = null
+}
+
+variable "data_id" {
+  description = "Optional override for data compartment OCID (auto-discovered from platform remote state when null)."
+  type        = string
+  default     = null
 }
 
 variable "ad" {
-  description = "OCI availability domain for the retained block volume."
+  description = "Optional override for OCI availability domain (auto-discovered when null)."
   type        = string
-  nullable    = false
+  default     = null
 }
 
 variable "data_gb" {

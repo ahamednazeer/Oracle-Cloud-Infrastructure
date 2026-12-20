@@ -8,6 +8,22 @@ locals {
     CostProfile        = "always-free"
     DataClassification = "restricted"
   })
+
+  use_platform_state = var.placement == null && var.state_bucket != null && var.state_namespace != null
+  use_data_state     = (var.volume_id == null || var.backup == null) && var.state_bucket != null && var.state_namespace != null
+
+  placement = var.placement != null ? var.placement : data.terraform_remote_state.platform[0].outputs.placement
+  volume_id = var.volume_id != null ? var.volume_id : data.terraform_remote_state.data[0].outputs.volume_id
+  ad        = var.host.ad != null ? var.host.ad : data.oci_identity_availability_domains.home[0].availability_domains[0].name
+
+  backup = var.backup != null ? var.backup : {
+    bucket           = data.terraform_remote_state.data[0].outputs.backup_bucket
+    namespace        = data.terraform_remote_state.data[0].outputs.backup_namespace
+    recipient        = var.backup_recipient
+    max_dump_bytes   = data.terraform_remote_state.data[0].outputs.max_dump_bytes
+    max_bucket_bytes = data.terraform_remote_state.data[0].outputs.max_bucket_bytes
+  }
+
   disk        = data.oci_core_volume.retained
   boot_credit = [for b in data.oci_core_boot_volumes.current.boot_volumes : b.size_in_gbs if b.id == var.existing_boot_id && b.state == "AVAILABLE"]
 }
@@ -24,9 +40,40 @@ data "oci_identity_region_subscriptions" "account" {
   }
 }
 
+data "oci_identity_availability_domains" "home" {
+  count          = var.host.ad == null ? 1 : 0
+  compartment_id = var.tenancy_id
+}
+
+data "terraform_remote_state" "platform" {
+  count   = local.use_platform_state ? 1 : 0
+  backend = "oci"
+  config = {
+    auth                = "SecurityToken"
+    config_file_profile = var.profile
+    region              = var.region
+    bucket              = var.state_bucket
+    namespace           = var.state_namespace
+    key                 = "${local.name}/platform/terraform.tfstate"
+  }
+}
+
+data "terraform_remote_state" "data" {
+  count   = local.use_data_state ? 1 : 0
+  backend = "oci"
+  config = {
+    auth                = "SecurityToken"
+    config_file_profile = var.profile
+    region              = var.region
+    bucket              = var.state_bucket
+    namespace           = var.state_namespace
+    key                 = "${local.name}/data/terraform.tfstate"
+  }
+}
+
 data "oci_identity_fault_domains" "placement" {
   compartment_id      = var.tenancy_id
-  availability_domain = var.host.ad
+  availability_domain = local.ad
 }
 
 data "oci_core_images" "approved" {
@@ -43,21 +90,21 @@ data "oci_limits_resource_availability" "storage" {
 }
 
 data "oci_core_boot_volumes" "current" {
-  compartment_id      = var.placement.production_id
-  availability_domain = var.host.ad
+  compartment_id      = local.placement.production_id
+  availability_domain = local.ad
 }
 
 data "oci_core_volume" "retained" {
-  volume_id = var.volume_id
+  volume_id = local.volume_id
 }
 
 data "oci_core_subnet" "selected" {
-  for_each  = { host = var.placement.network.private_subnet_id, edge = var.placement.network.public_subnet_id }
+  for_each  = { host = local.placement.network.private_subnet_id, edge = local.placement.network.public_subnet_id }
   subnet_id = each.value
 
   lifecycle {
     postcondition {
-      condition     = self.vcn_id == var.placement.network.vcn_id && self.prohibit_public_ip_on_vnic == (each.key == "host")
+      condition     = self.vcn_id == local.placement.network.vcn_id && self.prohibit_public_ip_on_vnic == (each.key == "host")
       error_message = "Platform VCN or subnet exposure mismatch."
     }
   }
@@ -65,11 +112,11 @@ data "oci_core_subnet" "selected" {
 
 module "compute" {
   source         = "../../../modules/oci/compute"
-  compartment_id = var.placement.production_id
+  compartment_id = local.placement.production_id
   name           = local.name
   tags           = local.tags
   host = {
-    ad             = var.host.ad
+    ad             = local.ad
     fd             = var.host.fd
     shape          = var.host.shape
     ocpus          = var.host.ocpus
@@ -79,17 +126,17 @@ module "compute" {
   }
   image_id  = one(data.oci_core_images.approved.images).id
   subnet_id = data.oci_core_subnet.selected["host"].id
-  nsg_id    = var.placement.network.host_nsg_id
+  nsg_id    = local.placement.network.host_nsg_id
   volume_id = local.disk.id
-  backup    = merge(var.backup, { region = var.region })
+  backup    = merge(local.backup, { region = var.region })
 }
 
 module "load_balancer" {
   source           = "../../../modules/oci/load-balancer"
-  compartment_id   = var.placement.production_id
+  compartment_id   = local.placement.production_id
   name             = local.name
   tags             = local.tags
   public_subnet_id = data.oci_core_subnet.selected["edge"].id
-  lb_nsg_id        = var.placement.network.lb_nsg_id
+  lb_nsg_id        = local.placement.network.lb_nsg_id
   backend_ip       = module.compute.private_ip
 }

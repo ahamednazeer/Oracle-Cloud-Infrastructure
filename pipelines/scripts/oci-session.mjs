@@ -59,38 +59,18 @@ export function buildStackVars(stack, env) {
       }
     }
   } else if (stack === 'data') {
-    if (opt('OCI_AD')) out.ad = opt('OCI_AD')
-    if (opt('DATA_COMPARTMENT_ID')) out.data_id = opt('DATA_COMPARTMENT_ID')
+    if (opt('OCI_STATE_BUCKET')) out.state_bucket = opt('OCI_STATE_BUCKET')
+    if (opt('OCI_NAMESPACE')) out.state_namespace = opt('OCI_NAMESPACE')
     if (opt('EXISTING_VOLUME_ID')) out.existing_volume_id = opt('EXISTING_VOLUME_ID')
     if (opt('BACKUP_INSTANCE_ID')) out.backup_instance_id = opt('BACKUP_INSTANCE_ID')
   } else if (stack === 'application') {
+    if (opt('OCI_STATE_BUCKET')) out.state_bucket = opt('OCI_STATE_BUCKET')
+    if (opt('OCI_NAMESPACE')) out.state_namespace = opt('OCI_NAMESPACE')
     if (opt('ALERT_EMAIL')) out.alert_email = opt('ALERT_EMAIL')
-    if (opt('DATA_VOLUME_ID')) out.volume_id = opt('DATA_VOLUME_ID')
+    if (opt('BACKUP_AGE_RECIPIENT')) out.backup_recipient = opt('BACKUP_AGE_RECIPIENT')
     if (opt('EXISTING_BOOT_ID')) out.existing_boot_id = opt('EXISTING_BOOT_ID')
-    if (
-      opt('PRODUCTION_COMPARTMENT_ID') &&
-      opt('DATA_COMPARTMENT_ID') &&
-      opt('VCN_ID') &&
-      opt('PUBLIC_SUBNET_ID') &&
-      opt('PRIVATE_SUBNET_ID') &&
-      opt('HOST_NSG_ID') &&
-      opt('LB_NSG_ID')
-    ) {
-      out.placement = {
-        production_id: opt('PRODUCTION_COMPARTMENT_ID'),
-        data_id: opt('DATA_COMPARTMENT_ID'),
-        network: {
-          vcn_id: opt('VCN_ID'),
-          public_subnet_id: opt('PUBLIC_SUBNET_ID'),
-          private_subnet_id: opt('PRIVATE_SUBNET_ID'),
-          host_nsg_id: opt('HOST_NSG_ID'),
-          lb_nsg_id: opt('LB_NSG_ID')
-        }
-      }
-    }
-    if (opt('OCI_AD') && opt('UBUNTU_IMAGE_NAME') && opt('SSH_PUBLIC_KEY')) {
+    if (opt('UBUNTU_IMAGE_NAME') && opt('SSH_PUBLIC_KEY')) {
       out.host = {
-        ad: opt('OCI_AD'),
         fd: opt('OCI_FD') || 'FAULT-DOMAIN-1',
         image_name: opt('UBUNTU_IMAGE_NAME'),
         shape: 'VM.Standard.A1.Flex',
@@ -98,17 +78,6 @@ export function buildStackVars(stack, env) {
         memory_gb: Number(opt('HOST_MEMORY_GB') || 12),
         boot_gb: Number(opt('HOST_BOOT_GB') || 50),
         ssh_public_key: opt('SSH_PUBLIC_KEY')
-      }
-    }
-    if (opt('OCI_NAMESPACE') && opt('BACKUP_AGE_RECIPIENT')) {
-      const envName = env.ENV || 'prod'
-      const maxDump = Number(opt('BACKUP_MAX_DUMP_BYTES') || (envName === 'prod' ? 500000000 : 250000000))
-      out.backup = {
-        bucket: opt('LOGICAL_BACKUP_BUCKET') || `ai-trader-${envName}-logical`,
-        namespace: opt('OCI_NAMESPACE'),
-        recipient: opt('BACKUP_AGE_RECIPIENT'),
-        max_dump_bytes: maxDump,
-        max_bucket_bytes: 4 * maxDump
       }
     }
   }

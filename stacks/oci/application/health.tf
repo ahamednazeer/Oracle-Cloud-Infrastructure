@@ -1,11 +1,11 @@
 resource "oci_ons_notification_topic" "health" {
-  compartment_id = var.placement.production_id
+  compartment_id = local.placement.production_id
   name           = "${local.name}-health"
   freeform_tags  = local.tags
 }
 
 resource "oci_ons_subscription" "health" {
-  compartment_id = var.placement.production_id
+  compartment_id = local.placement.production_id
   topic_id       = oci_ons_notification_topic.health.id
   protocol       = "EMAIL"
   endpoint       = var.alert_email
@@ -13,8 +13,8 @@ resource "oci_ons_subscription" "health" {
 }
 
 resource "oci_monitoring_alarm" "down" {
-  compartment_id        = var.placement.production_id
-  metric_compartment_id = var.placement.production_id
+  compartment_id        = local.placement.production_id
+  metric_compartment_id = local.placement.production_id
   display_name          = "${local.name}-instance-down"
   namespace             = "oci_compute_infrastructure_health"
   query                 = "instance_status[1m]{resourceId = \"${module.compute.instance_id}\"}.max() > 0"
@@ -26,8 +26,8 @@ resource "oci_monitoring_alarm" "down" {
 }
 
 resource "oci_monitoring_alarm" "missing" {
-  compartment_id        = var.placement.production_id
-  metric_compartment_id = var.placement.production_id
+  compartment_id        = local.placement.production_id
+  metric_compartment_id = local.placement.production_id
   display_name          = "${local.name}-health-missing"
   namespace             = "oci_compute_infrastructure_health"
   query                 = "instance_status[1m]{resourceId = \"${module.compute.instance_id}\"}.absent()"
@@ -40,7 +40,7 @@ resource "oci_monitoring_alarm" "missing" {
 
 resource "oci_events_rule" "lifecycle" {
   for_each       = toset(["stop", "terminate"])
-  compartment_id = var.placement.production_id
+  compartment_id = local.placement.production_id
   display_name   = "${local.name}-${each.key}"
   is_enabled     = true
   freeform_tags  = local.tags

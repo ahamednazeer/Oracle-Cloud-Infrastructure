@@ -8,6 +8,9 @@ locals {
     CostProfile        = "always-free"
     DataClassification = "restricted"
   })
+  use_remote_state = var.data_id == null && var.state_bucket != null && var.state_namespace != null
+  data_id          = var.data_id != null ? var.data_id : data.terraform_remote_state.platform[0].outputs.placement.data_id
+  ad               = var.ad != null ? var.ad : data.oci_identity_availability_domains.home[0].availability_domains[0].name
 }
 
 # tflint-ignore: terraform_unused_declarations
@@ -22,15 +25,33 @@ data "oci_identity_region_subscriptions" "account" {
   }
 }
 
+data "oci_identity_availability_domains" "home" {
+  count          = var.ad == null ? 1 : 0
+  compartment_id = var.tenancy_id
+}
+
+data "terraform_remote_state" "platform" {
+  count   = local.use_remote_state ? 1 : 0
+  backend = "oci"
+  config = {
+    auth                = "SecurityToken"
+    config_file_profile = var.profile
+    region              = var.region
+    bucket              = var.state_bucket
+    namespace           = var.state_namespace
+    key                 = "${local.name}/platform/terraform.tfstate"
+  }
+}
+
 module "database" {
   source             = "../../../modules/oci/database"
   tenancy_id         = var.tenancy_id
-  compartment_id     = var.data_id
+  compartment_id     = local.data_id
   region             = var.region
   name               = local.name
   project            = var.project
   tags               = local.tags
-  ad                 = var.ad
+  ad                 = local.ad
   data_gb            = var.data_gb
   backup_days        = var.backup_days
   existing_volume_id = var.existing_volume_id
