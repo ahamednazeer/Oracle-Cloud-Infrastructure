@@ -27,6 +27,7 @@ export function buildStackVars(stack, env) {
   if (stack === 'bootstrap') {
     out.state_compartment_id = opt('OCI_STATE_COMPARTMENT_ID') || opt('OCI_TENANCY_ID')
     if (opt('OCI_STATE_BUCKET')) out.bucket_name = opt('OCI_STATE_BUCKET')
+    if (opt('OCI_NAMESPACE')) out.namespace = opt('OCI_NAMESPACE')
     if (opt('OCI_GROUP_PLANNER') && opt('OCI_GROUP_OPERATOR') && opt('OCI_GROUP_STORAGE') && opt('OCI_GROUP_WORKLOAD')) {
       out.state_groups = {
         platform: { planner: opt('OCI_GROUP_PLANNER'), writer: opt('OCI_GROUP_OPERATOR') },

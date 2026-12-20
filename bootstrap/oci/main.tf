@@ -8,7 +8,8 @@ locals {
     CostProfile        = "always-free"
     DataClassification = "restricted"
   })
-  keys = { for stack in keys(var.state_groups) : stack => "${local.name}/${stack}/terraform.tfstate" }
+  keys      = { for stack in keys(var.state_groups) : stack => "${local.name}/${stack}/terraform.tfstate" }
+  namespace = var.namespace != null ? var.namespace : data.oci_objectstorage_namespace.current[0].namespace
 }
 
 # tflint-ignore: terraform_unused_declarations
@@ -24,12 +25,13 @@ data "oci_identity_region_subscriptions" "account" {
 }
 
 data "oci_objectstorage_namespace" "current" {
+  count          = var.namespace == null ? 1 : 0
   compartment_id = var.tenancy_id
 }
 
 resource "oci_objectstorage_bucket" "state" {
   compartment_id = var.state_compartment_id
-  namespace      = data.oci_objectstorage_namespace.current.namespace
+  namespace      = local.namespace
   name           = var.bucket_name
   access_type    = "NoPublicAccess"
   versioning     = "Enabled"

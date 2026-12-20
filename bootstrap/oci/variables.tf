@@ -77,6 +77,12 @@ variable "bucket_name" {
   }
 }
 
+variable "namespace" {
+  description = "Optional OCI Object Storage namespace (auto-discovered via data source when null)."
+  type        = string
+  default     = null
+}
+
 variable "state_groups" {
   description = "Planner and writer IAM group OCIDs per remote stack (platform, data, application)."
   type        = map(object({ planner = string, writer = string }))
