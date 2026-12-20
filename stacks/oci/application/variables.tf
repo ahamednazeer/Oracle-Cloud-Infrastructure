@@ -63,10 +63,10 @@ variable "state_namespace" {
 }
 
 variable "host" {
-  description = "Always Free A1 Flex compute host specification (ad is auto-discovered when omitted)."
+  description = "Always Free A1 Flex compute host specification (ad and fd are auto-selected by OCI when omitted)."
   type = object({
     ad             = optional(string)
-    fd             = optional(string, "FAULT-DOMAIN-1")
+    fd             = optional(string)
     image_name     = string
     shape          = optional(string, "VM.Standard.A1.Flex")
     ocpus          = optional(number, 2)

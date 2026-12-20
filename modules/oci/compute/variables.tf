@@ -20,7 +20,7 @@ variable "host" {
   description = "Always Free A1 Flex compute host sizing, placement, and SSH public key."
   type = object({
     ad             = string
-    fd             = string
+    fd             = optional(string)
     shape          = string
     ocpus          = number
     memory_gb      = number

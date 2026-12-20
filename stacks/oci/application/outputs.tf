@@ -3,7 +3,7 @@ output "instance_id" {
   value       = module.compute.instance_id
 
   precondition {
-    condition     = contains(data.oci_identity_fault_domains.placement.fault_domains[*].name, var.host.fd) && local.disk.availability_domain == local.ad && local.disk.compartment_id == local.placement.data_id && local.disk.state == "AVAILABLE" && local.disk.display_name == "${local.name}-data"
+    condition     = (var.host.fd == null || contains(data.oci_identity_fault_domains.placement.fault_domains[*].name, var.host.fd)) && local.disk.availability_domain == local.ad && local.disk.compartment_id == local.placement.data_id && local.disk.state == "AVAILABLE" && local.disk.display_name == "${local.name}-data"
     error_message = "Wrong fault domain or retained data volume ownership."
   }
 

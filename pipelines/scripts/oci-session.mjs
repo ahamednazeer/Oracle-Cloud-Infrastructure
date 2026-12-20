@@ -69,7 +69,7 @@ export function buildStackVars(stack, env) {
     if (opt('EXISTING_BOOT_ID')) out.existing_boot_id = opt('EXISTING_BOOT_ID')
     if (opt('UBUNTU_IMAGE_NAME') && opt('SSH_PUBLIC_KEY')) {
       out.host = {
-        fd: opt('OCI_FD') || 'FAULT-DOMAIN-1',
+        ...(opt('OCI_FD') ? { fd: opt('OCI_FD') } : {}),
         image_name: opt('UBUNTU_IMAGE_NAME'),
         shape: 'VM.Standard.A1.Flex',
         ocpus: Number(opt('HOST_OCPUS') || 2),
