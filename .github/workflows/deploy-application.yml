@@ -2,9 +2,9 @@ name: "05 · OCI Application (Compute, LB & Alarms)"
 
 on:
   schedule:
-    # Polite 30-minute retry until an Always Free A1.Flex slot opens in ap-hyderabad-1.
-    # Auto-skips Apply once the VM exists; remove this schedule block once live.
-    - cron: '*/30 * * * *'
+    # Polite 15-minute off-peak retry until an Always Free A1.Flex slot opens in ap-hyderabad-1.
+    # Uses non-:00/:30 minutes to avoid GitHub Actions cron congestion; remove once VM is live.
+    - cron: '11,26,41,56 * * * *'
   workflow_dispatch:
     inputs:
       environment:
