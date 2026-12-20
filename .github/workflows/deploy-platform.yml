@@ -1,0 +1,32 @@
+name: "03 · OCI Platform (Network, IAM & Budget)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target OCI environment"
+        type: choice
+        required: true
+        default: "prod"
+        options: [prod, dev]
+      apply:
+        description: "Run gated Apply after Plan review (uncheck for Plan-only dry run)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oci-${{ inputs.environment }}-platform
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/_reusable-deploy.yml
+    with:
+      stack: platform
+      environment: ${{ inputs.environment }}
+      apply: ${{ inputs.apply }}
+    secrets: inherit

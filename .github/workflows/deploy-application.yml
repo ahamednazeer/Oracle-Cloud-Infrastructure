@@ -1,0 +1,32 @@
+name: "05 · OCI Application (Compute, LB & Alarms)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target OCI environment"
+        type: choice
+        required: true
+        default: "prod"
+        options: [prod, dev]
+      apply:
+        description: "Run gated Apply after Plan review (uncheck for Plan-only dry run)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oci-${{ inputs.environment }}-application
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/_reusable-deploy.yml
+    with:
+      stack: application
+      environment: ${{ inputs.environment }}
+      apply: ${{ inputs.apply }}
+    secrets: inherit

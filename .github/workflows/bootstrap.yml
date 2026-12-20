@@ -1,0 +1,27 @@
+name: "02 · OCI Bootstrap (State Preview)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target OCI environment"
+        type: choice
+        required: true
+        default: "prod"
+        options: [prod, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oci-${{ inputs.environment }}-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    uses: ./.github/workflows/_reusable-deploy.yml
+    with:
+      stack: bootstrap
+      environment: ${{ inputs.environment }}
+      apply: false
+    secrets: inherit
