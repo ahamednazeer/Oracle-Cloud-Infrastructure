@@ -27,6 +27,8 @@ jobs:
     environment: oci-plan
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      has_changes: ${{ steps.tfplan.outputs.has_changes }}
     permissions:
       contents: read
       id-token: write
@@ -68,6 +70,7 @@ jobs:
         run: node pipelines/scripts/oci-session.mjs
 
       - name: Run Terraform plan and OPA/Conftest policy checks
+        id: tfplan
         shell: bash
         env:
           ENV: ${{ inputs.environment }}
@@ -93,7 +96,7 @@ jobs:
   apply:
     name: "Apply"
     needs: plan
-    if: inputs.action == 'apply' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.ref_protected
+    if: inputs.action == 'apply' && needs.plan.outputs.has_changes == 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.ref_protected
     environment: oci-${{ inputs.environment }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30

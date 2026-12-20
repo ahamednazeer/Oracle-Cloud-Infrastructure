@@ -78,6 +78,14 @@ terraform -chdir="$stack_dir" show -json "$out_dir/plan.tfplan" >"$out_dir/plan.
 echo "==> Evaluating OPA/Conftest policies against plan.json"
 conftest test -p policies "$out_dir/plan.json"
 
+has_changes="$(jq -r '
+  [(.resource_changes // [])[] | select(.mode == "managed") | .change.actions | select(. != ["no-op"])] |
+  if length > 0 then "true" else "false" end
+' "$out_dir/plan.json")"
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  echo "has_changes=$has_changes" >> "$GITHUB_OUTPUT"
+fi
+
 summary="$(jq -r '
   [.resource_changes[]? | select(.mode == "managed") | .change.actions | join("+")] |
   group_by(.) | map({action: .[0], count: length}) |
