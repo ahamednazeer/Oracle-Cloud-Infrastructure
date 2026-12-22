@@ -130,8 +130,16 @@ jobs:
           OCI_AUDIENCE: ${{ vars.OCI_AUDIENCE }}
           OCI_CLIENT_ID: ${{ vars.OCI_CLIENT_ID }}
           OCI_REGION: ${{ vars.OCI_REGION }}
+          OCI_NAMESPACE: ${{ vars.OCI_NAMESPACE }}
+          OCI_STATE_BUCKET: ${{ vars.OCI_STATE_BUCKET }}
+          UBUNTU_IMAGE_NAME: ${{ vars.UBUNTU_IMAGE_NAME }}
+          HOST_OCPUS: ${{ vars.HOST_OCPUS }}
+          HOST_MEMORY_GB: ${{ vars.HOST_MEMORY_GB }}
           OCI_TENANCY_ID: ${{ secrets.OCI_TENANCY_ID }}
           OCI_CLIENT_SECRET: ${{ secrets.OCI_CLIENT_SECRET }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
         run: node pipelines/scripts/oci-session.mjs
 
       - name: Verify checksum, re-check OPA policies, and apply saved plan

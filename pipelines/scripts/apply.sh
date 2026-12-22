@@ -75,11 +75,44 @@ conftest test -p policies "$work_dir/plan.json"
 rm -f "$work_dir/plan.json"
 
 echo "==> Applying verified plan to $stack_dir ($ENV)"
-if ! terraform -chdir="$stack_dir" apply -input=false -no-color -lock-timeout=60s "$plan_file" >"$work_dir/apply.log" 2>&1; then
-  echo "::error::terraform apply failed:"
+max_attempts=1
+if [[ "$STACK" == "application" ]]; then
+  max_attempts=12
+fi
+
+attempt=1
+while true; do
+  if terraform -chdir="$stack_dir" apply -input=false -no-color -lock-timeout=60s "$plan_file" >"$work_dir/apply.log" 2>&1; then
+    break
+  fi
+
+  if [[ "$attempt" -lt "$max_attempts" ]] && grep -qi "Out of host capacity" "$work_dir/apply.log"; then
+    echo "Attempt $attempt/$max_attempts hit OCI Out of host capacity. Waiting 90s before retry..."
+    sleep 90
+    attempt=$((attempt + 1))
+
+    tfvars_file="$PWD/environments/oci/$ENV/$STACK.tfvars"
+    var_args=(-var-file="$tfvars_file")
+    if [[ -f "$work_dir/secrets.tfvars.json" ]]; then
+      var_args+=(-var-file="$work_dir/secrets.tfvars.json")
+    fi
+
+    echo "==> Refreshing plan and re-checking OPA/Conftest policies (attempt $attempt/$max_attempts)"
+    terraform -chdir="$stack_dir" plan -input=false -no-color -lock-timeout=60s "${var_args[@]}" -out="$plan_file" >"$work_dir/retry-plan.log" 2>&1 || {
+      echo "::error::terraform plan failed on retry $attempt:"
+      tail -n 40 "$work_dir/retry-plan.log" | redact
+      exit 1
+    }
+    terraform -chdir="$stack_dir" show -json "$plan_file" >"$work_dir/plan.json"
+    conftest test -p policies "$work_dir/plan.json"
+    rm -f "$work_dir/plan.json"
+    continue
+  fi
+
+  echo "::error::terraform apply failed (attempt $attempt/$max_attempts):"
   tail -n 60 "$work_dir/apply.log" | redact
   exit 1
-fi
+done
 
 apply_summary="$(grep -E '(Creation complete|Modifications complete|Destruction complete|Apply complete!)' "$work_dir/apply.log" | redact || true)"
 if [[ -n "$apply_summary" ]]; then
